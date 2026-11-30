@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, mensajeError } from '../core/api';
@@ -6,16 +6,17 @@ import { AuthService } from '../core/auth';
 import { claseEstado, dinero, fechaHora, hoyIso, textoEstado } from '../core/formato';
 import { Paciente, SolicitudResumen, Tratamiento } from '../core/modelos';
 import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
+import { Buscador, Mensajes, Modal } from '../core/ui';
 
 @Component({
   selector: 'app-pacientes',
-  imports: [FormsModule, Paginador],
+  imports: [Buscador, Mensajes, Modal, FormsModule, Paginador],
   template: `
     <h1>{{ auth.tiene('MEDICO') ? 'Pacientes y tratamientos' : 'Pacientes' }}</h1>
     <p class="sub">{{ auth.tiene('MEDICO') ? 'Historial de exámenes y seguimiento médico.'
       : 'Datos del paciente e historial de exámenes. Los tratamientos y recetas solo los ven el médico y el paciente.' }}</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
     <form class="card fila" (ngSubmit)="buscar(1)">
       <div class="campo"><label for="b">Cédula, nombre o apellido</label><input id="b" name="b" maxlength="100" [(ngModel)]="busqueda" /></div>
       <div class="campo"><button type="submit">Buscar</button></div>
@@ -87,14 +88,13 @@ import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
           } @empty { <p class="muted">Sin tratamientos registrados.</p> }
 
           @if (auth.tiene('MEDICO')) {
+            <div class="barra-acciones"><button type="button" (click)="tratamientoAbierto.set(true)">+ Nuevo tratamiento</button></div>
+          }
+          @if (tratamientoAbierto()) {
+            <app-modal titulo="Nuevo tratamiento" (cerrar)="tratamientoAbierto.set(false)">
             <form (ngSubmit)="nuevoTratamiento()">
-              <h3>Nuevo tratamiento</h3>
               <div class="campo"><label>Exámenes en los que se basa</label>
-                <select name="s" [(ngModel)]="nuevo.solicitud_id"><option [ngValue]="null">Ninguno (tratamiento sin exámenes)</option>
-                  @for (s of solicitudes(); track s.solicitud_id) {
-                    <option [ngValue]="s.solicitud_id">{{ s.codigo }} · {{ s.examenes_resumen }} · {{ fechaHora(s.created_at) }} · {{ textoEstado(s.estado) }}</option>
-                  }
-                </select>
+                <app-buscador [opciones]="opcionesSolicitudes()" [(valor)]="nuevo.solicitud_id" marcador="Código o examen" />
                 <small class="muted">Por defecto, la última solicitud con resultados. Para ver los valores, use «Abrir» en la tabla de arriba.</small></div>
               <div class="campo"><label>Diagnóstico</label><input name="d" maxlength="1000" [(ngModel)]="nuevo.diagnostico" required /></div>
               <div class="campo"><label>Indicaciones</label><textarea name="i" maxlength="2000" [(ngModel)]="nuevo.indicaciones" required></textarea></div>
@@ -104,6 +104,7 @@ import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
               </div>
               <button type="submit" [disabled]="!nuevo.diagnostico || !nuevo.indicaciones">Registrar tratamiento</button>
             </form>
+            </app-modal>
           }
         </div>
       }
@@ -126,6 +127,10 @@ export class Pacientes {
   protected readonly solicitudes = signal<SolicitudResumen[]>([]);
   protected readonly tratamientos = signal<Tratamiento[]>([]);
   protected readonly error = signal('');
+  protected readonly tratamientoAbierto = signal(false);
+  protected readonly opcionesSolicitudes = computed(() => [{ id: null, texto: 'Ninguno (tratamiento sin exámenes)' },
+    ...this.solicitudes().map((x) => ({ id: x.solicitud_id, texto: `${x.codigo} · ${x.examenes_resumen ?? ''}`,
+      detalle: textoEstado(x.estado) }))]);
   protected readonly aviso = signal('');
   protected nuevo = this.vacio();
 
@@ -187,6 +192,7 @@ export class Pacientes {
         fecha_inicio: this.nuevo.fecha_inicio, fecha_fin: this.nuevo.fecha_fin || null, solicitud_id: this.nuevo.solicitud_id,
       });
       this.aviso.set('Tratamiento registrado.');
+      this.tratamientoAbierto.set(false);
       await this.abrir(this.paciente()!);
     } catch (e) {
       this.error.set(mensajeError(e));

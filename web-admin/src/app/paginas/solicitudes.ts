@@ -6,14 +6,15 @@ import { AuthService } from '../core/auth';
 import { claseEstado, dinero, fechaHora, textoEstado } from '../core/formato';
 import { SolicitudResumen } from '../core/modelos';
 import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
+import { Mensajes } from '../core/ui';
 
 @Component({
   selector: 'app-solicitudes',
-  imports: [FormsModule, Paginador],
+  imports: [Mensajes, FormsModule, Paginador],
   template: `
     <h1>Solicitudes y resultados</h1>
     <p class="sub">Órdenes de exámenes. Abra una para registrar muestras, resultados u observaciones.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
+    <app-mensajes [error]="error" />
     <form class="card fila" (ngSubmit)="buscar(1)">
       <div class="campo"><label for="e">Estado</label>
         <select id="e" name="estado" [(ngModel)]="estado">

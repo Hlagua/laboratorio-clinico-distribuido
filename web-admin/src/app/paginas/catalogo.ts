@@ -4,18 +4,20 @@ import { Api, mensajeError } from '../core/api';
 import { dinero, rango } from '../core/formato';
 import { TipoExamen } from '../core/modelos';
 import { paginarLocal, Paginador } from '../core/paginador';
+import { Mensajes, Modal } from '../core/ui';
 
 interface ParamNuevo { nombre: string; unidad: string; valor_ref_min: number | null; valor_ref_max: number | null; valor_ref_texto: string }
 
 @Component({
   selector: 'app-catalogo',
-  imports: [FormsModule, Paginador],
+  imports: [Mensajes, Modal, FormsModule, Paginador],
   template: `
     <h1>Exámenes</h1>
     <p class="sub">Catálogo de exámenes con sus parámetros y valores de referencia.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
 
+    <div class="barra-acciones"><button type="button" (click)="nuevoExamen.set(true)">+ Nuevo examen</button></div>
     <div class="card tabla-scroll">
       <div class="buscador"><input type="search" placeholder="Buscar por código, examen, categoría o muestra" [ngModel]="q()" (ngModelChange)="q.set($event); pag.set(1)" /></div>
       <table>
@@ -37,34 +39,37 @@ interface ParamNuevo { nombre: string; unidad: string; valor_ref_min: number | n
     </div>
 
     <div class="grid dos">
-      <form class="card" (ngSubmit)="crearExamen()">
-        <h2>Nuevo examen</h2>
-        <div class="fila">
-          <div class="campo"><label>Código</label><input name="c" maxlength="20" [(ngModel)]="ex.codigo" required /></div>
-          <div class="campo"><label>Nombre</label><input name="n" maxlength="120" [(ngModel)]="ex.nombre" required /></div>
-        </div>
-        <div class="fila">
-          <div class="campo"><label>Categoría</label><input name="ca" maxlength="80" [(ngModel)]="ex.categoria" list="cats" required />
-            <datalist id="cats">@for (c of categorias(); track c) { <option [value]="c"></option> }</datalist></div>
-          <div class="campo"><label>Muestra</label><input name="m" maxlength="50" [(ngModel)]="ex.tipo_muestra" required /></div>
-          <div class="campo"><label>Precio USD</label><input type="number" step="0.01" name="p" [(ngModel)]="ex.precio" required /></div>
-        </div>
-        <label><input type="checkbox" name="a" [(ngModel)]="ex.requiere_ayuno" /> Requiere ayuno</label>
-        <h3>Parámetros</h3>
-        @for (p of ex.parametros; track $index) {
-          <div class="fila mini">
-            <input placeholder="Nombre" [name]="'pn' + $index" maxlength="100" [(ngModel)]="p.nombre" />
-            <input placeholder="Unidad" [name]="'pu' + $index" maxlength="30" [(ngModel)]="p.unidad" />
-            <input type="number" placeholder="Mín" [name]="'pmi' + $index" [(ngModel)]="p.valor_ref_min" />
-            <input type="number" placeholder="Máx" [name]="'pma' + $index" [(ngModel)]="p.valor_ref_max" />
-            <input placeholder="o texto (Negativo)" [name]="'pt' + $index" maxlength="100" [(ngModel)]="p.valor_ref_texto" />
+      @if (nuevoExamen()) {
+        <app-modal titulo="Nuevo examen" (cerrar)="nuevoExamen.set(false)">
+          <form (ngSubmit)="crearExamen()">
+          <div class="fila">
+            <div class="campo"><label>Código</label><input name="c" maxlength="20" [(ngModel)]="ex.codigo" required /></div>
+            <div class="campo"><label>Nombre</label><input name="n" maxlength="120" [(ngModel)]="ex.nombre" required /></div>
           </div>
-        }
-        <div class="fila">
-          <button type="button" class="secundario chico" (click)="ex.parametros.push(param())">+ Parámetro</button>
-          <button type="submit">Agregar al catálogo</button>
-        </div>
-      </form>
+          <div class="fila">
+            <div class="campo"><label>Categoría</label><input name="ca" maxlength="80" [(ngModel)]="ex.categoria" list="cats" required />
+              <datalist id="cats">@for (c of categorias(); track c) { <option [value]="c"></option> }</datalist></div>
+            <div class="campo"><label>Muestra</label><input name="m" maxlength="50" [(ngModel)]="ex.tipo_muestra" required /></div>
+            <div class="campo"><label>Precio USD</label><input type="number" step="0.01" name="p" [(ngModel)]="ex.precio" required /></div>
+          </div>
+          <label><input type="checkbox" name="a" [(ngModel)]="ex.requiere_ayuno" /> Requiere ayuno</label>
+          <h3>Parámetros</h3>
+          @for (p of ex.parametros; track $index) {
+            <div class="fila mini">
+              <input placeholder="Nombre" [name]="'pn' + $index" maxlength="100" [(ngModel)]="p.nombre" />
+              <input placeholder="Unidad" [name]="'pu' + $index" maxlength="30" [(ngModel)]="p.unidad" />
+              <input type="number" placeholder="Mín" [name]="'pmi' + $index" [(ngModel)]="p.valor_ref_min" />
+              <input type="number" placeholder="Máx" [name]="'pma' + $index" [(ngModel)]="p.valor_ref_max" />
+              <input placeholder="o texto (Negativo)" [name]="'pt' + $index" maxlength="100" [(ngModel)]="p.valor_ref_texto" />
+            </div>
+          }
+          <div class="fila">
+            <button type="button" class="secundario chico" (click)="ex.parametros.push(param())">+ Parámetro</button>
+            <button type="submit">Agregar al catálogo</button>
+          </div>
+        </form>
+        </app-modal>
+      }
 
     </div>
   `,
@@ -81,6 +86,7 @@ export class Catalogo implements OnInit {
   protected readonly vista = computed(() =>
     paginarLocal(this.catalogo(), this.pag(), this.q(), (t) => `${t.codigo} ${t.nombre} ${t.categoria} ${t.tipo_muestra}`));
   protected readonly error = signal('');
+  protected readonly nuevoExamen = signal(false);
   protected readonly aviso = signal('');
   protected ex = this.examenVacio();
   ngOnInit() {
@@ -114,6 +120,7 @@ export class Catalogo implements OnInit {
     await this.ejecutar(async () => {
       await this.api.post('/api/examenes/catalogo', { ...this.ex, parametros });
       this.ex = this.examenVacio();
+      this.nuevoExamen.set(false);
     }, 'Examen agregado al catálogo.');
   }
 

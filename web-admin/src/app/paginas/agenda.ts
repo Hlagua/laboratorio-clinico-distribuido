@@ -6,10 +6,11 @@ import { AuthService } from '../core/auth';
 import { claseEstado, hora, hoyIso, textoEstado } from '../core/formato';
 import { Cita } from '../core/modelos';
 import { paginarLocal, Paginador } from '../core/paginador';
+import { Mensajes } from '../core/ui';
 
 @Component({
   selector: 'app-agenda',
-  imports: [FormsModule, Paginador],
+  imports: [Mensajes, FormsModule, Paginador],
   template: `
     <div class="entre">
       <div><h1>{{ auth.tiene('MEDICO') ? 'Mis consultas del día' : 'Agenda del día' }}</h1>
@@ -27,8 +28,8 @@ import { paginarLocal, Paginador } from '../core/paginador';
           <input id="f" type="date" [(ngModel)]="fecha" (change)="cargar()" /></div>
       </div>
     </div>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
     <div class="card tabla-scroll">
       <div class="buscador"><input type="search" placeholder="Buscar por paciente, cédula, solicitud o examen" [ngModel]="q()" (ngModelChange)="q.set($event); pag.set(1)" /></div>
       <table>

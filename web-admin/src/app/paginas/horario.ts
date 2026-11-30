@@ -4,6 +4,7 @@ import { Api, mensajeError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { hora, hoyIso } from '../core/formato';
 import { MedicoAgenda } from '../core/modelos';
+import { Buscador, Mensajes } from '../core/ui';
 
 interface Bloque { inicio: string; fin: string; minutos: number }
 interface Turno { franja_id: number; fecha: string; hora_inicio: string; hora_fin: string; capacidad: number; ocupados: number }
@@ -18,21 +19,19 @@ const DIAS = [
  */
 @Component({
   selector: 'app-horario',
-  imports: [FormsModule],
+  imports: [Buscador, Mensajes, FormsModule],
   template: `
     <h1>{{ auth.tiene('MEDICO') ? 'Mi horario' : 'Horarios de los médicos' }}</h1>
     <p class="sub">Elija los días y los bloques de atención. Cada bloque tiene su propia duración de consulta.
       Puede hacerlo por días de la semana en un rango (por ejemplo, de lunes a viernes) o por fechas sueltas
       (por ejemplo, solo el sábado 28 de 08:00 a 11:00). Los turnos que ya existen no se duplican ni se pisan.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
 
     <form class="card" (ngSubmit)="generar()">
       @if (auth.tiene('ADMIN')) {
         <div class="campo"><label for="hm">Médico</label>
-          <select id="hm" name="hm" [(ngModel)]="medicoId" (ngModelChange)="cargar()">
-            @for (m of medicos(); track m.medico_id) { <option [ngValue]="m.medico_id">Dr(a). {{ m.nombre }} · {{ m.especialidad }}</option> }
-          </select></div>
+          <app-buscador idCampo="hm" [opciones]="opcionesMedicos()" [valor]="medicoId" (valorChange)="medicoId = $any($event); cargar()" marcador="Buscar médico por nombre o especialidad" /></div>
       }
       <div class="modos" role="radiogroup" aria-label="Cómo elegir los días">
         <label><input type="radio" name="modo" value="semana" [(ngModel)]="modo" /> Días de la semana en un rango</label>
@@ -87,7 +86,7 @@ const DIAS = [
         </select></div>
       <p class="muted">Para cambiar el horario de un día: quite sus turnos libres y vuelva a generarlo con las horas nuevas.
         Los turnos que ya tienen cita se conservan.</p>
-      @for (d of porDia(); track d.fecha) {
+      @for (d of diasPagina(); track d.fecha) {
         <div class="dia-turnos">
           <div class="entre"><strong>{{ diaSemana(d.fecha) }} {{ d.fecha }}</strong>
             @if (libres(d.turnos)) {
@@ -103,10 +102,18 @@ const DIAS = [
           </div>
         </div>
       } @empty { <p class="muted">No hay turnos en los próximos {{ diasVista }} días.</p> }
+      @if (paginasDias() > 1) {
+        <div class="paginas">
+          <button type="button" class="secundario chico" [disabled]="paginaDias() === 0" (click)="paginaDias.set(paginaDias() - 1)">&larr; Anterior</button>
+          <span>Días {{ paginaDias() * 7 + 1 }}–{{ paginaDias() * 7 + diasPagina().length }} de {{ porDia().length }} · página {{ paginaDias() + 1 }} de {{ paginasDias() }}</span>
+          <button type="button" class="secundario chico" [disabled]="paginaDias() >= paginasDias() - 1" (click)="paginaDias.set(paginaDias() + 1)">Siguiente &rarr;</button>
+        </div>
+      }
     </div>
   `,
   styles: `
     .dias { display: flex; flex-wrap: wrap; gap: 10px; }
+    .paginas { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
     .modos { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 10px; }
     .modos label { display: flex; gap: 6px; align-items: center; font-weight: normal; }
     .dia { display: flex; gap: 4px; align-items: center; font-weight: normal; }
@@ -143,6 +150,12 @@ export class Horario implements OnInit {
     return [...mapa.entries()].map(([fecha, turnos]) => ({ fecha, turnos }));
   });
   protected readonly error = signal('');
+  /** Próximos turnos en páginas de 7 días. */
+  protected readonly paginaDias = signal(0);
+  protected readonly paginasDias = computed(() => Math.max(1, Math.ceil(this.porDia().length / 7)));
+  protected readonly diasPagina = computed(() => this.porDia().slice(this.paginaDias() * 7, this.paginaDias() * 7 + 7));
+  protected readonly opcionesMedicos = computed(() =>
+    this.medicos().map((m) => ({ id: m.medico_id, texto: `Dr(a). ${m.nombre}`, detalle: m.especialidad })));
   protected readonly aviso = signal('');
   protected readonly ocupado = signal(false);
 
@@ -156,6 +169,7 @@ export class Horario implements OnInit {
 
   async cargar() {
     try {
+      this.paginaDias.set(0);
       this.turnos.set(await this.api.get<Turno[]>('/api/citas/horario',
         { dias: this.diasVista, ...(this.auth.tiene('ADMIN') ? { medico_id: this.medicoId } : {}) }));
     } catch (e) {

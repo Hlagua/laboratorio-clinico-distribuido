@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Api, mensajeError } from '../core/api';
 import { claseEstado, fechaHora, hoyIso, textoEstado } from '../core/formato';
 import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
+import { Mensajes } from '../core/ui';
 
 interface Evento { auditoria_id: number; created_at: string; email: string | null; rol_actuante: string | null; accion: string;
   entidad: string; entidad_id: string | null; instancia_api: string | null; ip_origen: string | null }
@@ -17,12 +18,12 @@ function haceDias(dias: number): string {
 
 @Component({
   selector: 'app-auditoria',
-  imports: [FormsModule, Paginador],
+  imports: [Mensajes, FormsModule, Paginador],
   template: `
     <h1>Auditoría y correos</h1>
     <p class="sub">Trazabilidad de operaciones (también replicada en MongoDB Atlas) y bandeja de salida de Mailjet.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
 
     <div class="card tabla-scroll">
       <h2>Eventos</h2>

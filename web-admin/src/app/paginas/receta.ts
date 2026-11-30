@@ -4,6 +4,7 @@ import { Api, mensajeError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { fechaHora } from '../core/formato';
 import { Medicamento, Receta, RecetaItem, RecetasSolicitud, SugerenciaReceta } from '../core/modelos';
+import { Mensajes } from '../core/ui';
 
 /** Fila editable de la receta. `base` es lo que propuso la base de conocimientos. */
 interface Fila extends RecetaItem {
@@ -21,7 +22,7 @@ const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').tri
  */
 @Component({
   selector: 'app-receta',
-  imports: [FormsModule],
+  imports: [Mensajes, FormsModule],
   template: `
     <div class="card receta">
       <div class="entre">
@@ -37,8 +38,8 @@ const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').tri
           <button class="secundario chico" (click)="pdf(propia()!.receta_id)">Receta (PDF)</button>
         }
       </div>
-      @if (error()) { <div class="alerta error">{{ error() }}</div> }
-      @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+      <app-mensajes [error]="error" [aviso]="aviso" />
+      
 
       @if (esMedico()) {
         @if (sugerencia(); as sg) {

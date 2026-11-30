@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Api, mensajeError } from '../core/api';
 import { hoyIso } from '../core/formato';
 import { Descuento, Laboratorio, TipoExamen } from '../core/modelos';
+import { Buscador, Mensajes, Modal } from '../core/ui';
 
 /**
  * Descuentos: por sucursal (o en todas), por examen (o en todos) y por fechas.
@@ -10,14 +11,15 @@ import { Descuento, Laboratorio, TipoExamen } from '../core/modelos';
  */
 @Component({
   selector: 'app-descuentos',
-  imports: [FormsModule],
+  imports: [Buscador, Mensajes, Modal, FormsModule],
   template: `
     <h1>Descuentos</h1>
     <p class="sub">Promociones por sucursal, por examen y por fechas. El paciente ve el precio anterior y el porcentaje
       en el resumen de su pedido. Si varios aplican, se usa el mayor.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
 
+    <div class="barra-acciones"><button type="button" (click)="nuevoDescuento.set(true)">+ Nuevo descuento</button></div>
     <div class="card tabla-scroll">
       <table>
         <thead><tr><th>Descuento</th><th class="num">%</th><th>Sucursal</th><th>Examen</th><th>Vigencia</th><th>Estado</th></tr></thead>
@@ -37,30 +39,31 @@ import { Descuento, Laboratorio, TipoExamen } from '../core/modelos';
       </table>
     </div>
 
-    <form class="card" (ngSubmit)="crear()">
-      <h2>Nuevo descuento</h2>
-      <div class="fila">
-        <div class="campo" style="flex: 2"><label for="dn">Nombre</label><input id="dn" name="dn" maxlength="120" [(ngModel)]="n.nombre" placeholder="Mes del corazón" required /></div>
-        <div class="campo"><label for="dp">Porcentaje</label><input id="dp" name="dp" type="number" min="1" max="90" [(ngModel)]="n.porcentaje" required /></div>
-      </div>
-      <div class="fila">
-        <div class="campo"><label for="ds">Sucursal</label>
-          <select id="ds" name="ds" [(ngModel)]="n.laboratorio_id">
-            <option [ngValue]="null">Todas las sucursales</option>
-            @for (l of sucursales(); track l.laboratorio_id) { <option [ngValue]="l.laboratorio_id">{{ l.nombre }}</option> }
-          </select></div>
-        <div class="campo"><label for="de">Examen</label>
-          <select id="de" name="de" [(ngModel)]="n.tipo_examen_id">
-            <option [ngValue]="null">Todos los exámenes</option>
-            @for (t of examenes(); track t.tipo_examen_id) { <option [ngValue]="t.tipo_examen_id">{{ t.nombre }}</option> }
-          </select></div>
-      </div>
-      <div class="fila">
-        <div class="campo"><label for="dd">Desde</label><input id="dd" name="dd" type="date" [(ngModel)]="n.desde" required /></div>
-        <div class="campo"><label for="dh">Hasta</label><input id="dh" name="dh" type="date" [min]="n.desde" [(ngModel)]="n.hasta" required /></div>
-      </div>
-      <button type="submit" [disabled]="!n.nombre.trim() || !n.porcentaje">Crear descuento</button>
-    </form>
+    @if (nuevoDescuento()) {
+
+      <app-modal titulo="Nuevo descuento" (cerrar)="nuevoDescuento.set(false)">
+
+        <form (ngSubmit)="crear()">
+        <div class="fila">
+          <div class="campo" style="flex: 2"><label for="dn">Nombre</label><input id="dn" name="dn" maxlength="120" [(ngModel)]="n.nombre" placeholder="Mes del corazón" required /></div>
+          <div class="campo"><label for="dp">Porcentaje</label><input id="dp" name="dp" type="number" min="1" max="90" [(ngModel)]="n.porcentaje" required /></div>
+        </div>
+        <div class="fila">
+          <div class="campo"><label for="ds">Sucursal</label>
+            <app-buscador idCampo="ds" [opciones]="opcionesSucursales()" [(valor)]="n.laboratorio_id" marcador="Todas o una sucursal" /></div>
+          <div class="campo"><label for="de">Examen</label>
+            <app-buscador idCampo="de" [opciones]="opcionesExamenes()" [(valor)]="n.tipo_examen_id" marcador="Todos o un examen" /></div>
+        </div>
+        <div class="fila">
+          <div class="campo"><label for="dd">Desde</label><input id="dd" name="dd" type="date" [(ngModel)]="n.desde" required /></div>
+          <div class="campo"><label for="dh">Hasta</label><input id="dh" name="dh" type="date" [min]="n.desde" [(ngModel)]="n.hasta" required /></div>
+        </div>
+        <button type="submit" [disabled]="!n.nombre.trim() || !n.porcentaje">Crear descuento</button>
+      </form>
+
+      </app-modal>
+
+    }
   `,
   styles: `tr.inactiva td { opacity: .55; } .badge { margin-right: 6px; }`,
 })
@@ -72,6 +75,11 @@ export class Descuentos implements OnInit {
   protected readonly examenes = signal<TipoExamen[]>([]);
   protected n = this.vacio();
   protected readonly error = signal('');
+  protected readonly opcionesSucursales = computed(() => [{ id: null, texto: 'Todas las sucursales' },
+    ...this.sucursales().map((l) => ({ id: l.laboratorio_id, texto: l.nombre }))]);
+  protected readonly opcionesExamenes = computed(() => [{ id: null, texto: 'Todos los exámenes' },
+    ...this.examenes().map((t) => ({ id: t.tipo_examen_id, texto: t.nombre, detalle: t.categoria }))]);
+  protected readonly nuevoDescuento = signal(false);
   protected readonly aviso = signal('');
   private readonly hoy = hoyIso();
 
@@ -113,6 +121,7 @@ export class Descuentos implements OnInit {
     await this.paso(async () => {
       await this.api.post('/api/descuentos', this.n);
       this.n = this.vacio();
+      this.nuevoDescuento.set(false);
     }, 'Descuento creado.');
   }
 

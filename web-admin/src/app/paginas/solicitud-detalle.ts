@@ -7,18 +7,19 @@ import { claseEstado, dinero, fechaHora, rango, textoEstado } from '../core/form
 import { DocumentoExterno, ExamenSolicitado, Parametro, Solicitud, TipoExamen } from '../core/modelos';
 import { RecetaPanel } from './receta';
 import { Sugerencias } from './sugerencias';
+import { Mensajes } from '../core/ui';
 
 /** Valor que el laboratorista escribe por parámetro (número o texto cualitativo). */
 interface Captura { parametro: Parametro; valor: string }
 
 @Component({
   selector: 'app-solicitud-detalle',
-  imports: [FormsModule, RouterLink, Sugerencias, RecetaPanel],
+  imports: [Mensajes, FormsModule, RouterLink, Sugerencias, RecetaPanel],
   template: `
     <!-- Si se abrió desde una consulta, vuelve a ella para terminarla. -->
     <button type="button" class="secundario chico" [routerLink]="volver()">&larr; {{ volver() === '/solicitudes' ? 'Volver a solicitudes' : 'Volver a la consulta' }}</button>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
     @if (s(); as s) {
       <div class="entre cabeza">
         <div>

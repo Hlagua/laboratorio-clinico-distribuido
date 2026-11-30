@@ -6,6 +6,7 @@ import { AuthService } from '../core/auth';
 import { claseEstado, dinero, fechaHora, hora, hoyIso, textoEstado } from '../core/formato';
 import { Cita, Franja, Laboratorio, Paciente, SolicitudResumen, TipoExamen, Tratamiento } from '../core/modelos';
 import { RecetaPanel } from './receta';
+import { Mensajes } from '../core/ui';
 
 interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: string | null; diagnostico: string | null; updated_at: string | null }
 
@@ -16,11 +17,11 @@ interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: 
  */
 @Component({
   selector: 'app-consulta',
-  imports: [FormsModule, RecetaPanel],
+  imports: [Mensajes, FormsModule, RecetaPanel],
   template: `
     <button type="button" class="secundario chico" (click)="volver()">&larr; Mis consultas</button>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
     @if (cita(); as c) {
       <div class="entre cabeza">
         <div>

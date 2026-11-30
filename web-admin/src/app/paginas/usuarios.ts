@@ -6,15 +6,16 @@ import { AuthService, NOMBRE_ROL, Rol } from '../core/auth';
 import { fechaHora } from '../core/formato';
 import { Laboratorio, UsuarioAdmin } from '../core/modelos';
 import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
+import { Mensajes, Modal } from '../core/ui';
 
 @Component({
   selector: 'app-usuarios',
-  imports: [FormsModule, SoloNumeros, SoloLetras, Nacimiento, Paginador],
+  imports: [Mensajes, Modal, FormsModule, SoloNumeros, SoloLetras, Nacimiento, Paginador],
   template: `
     <h1>Usuarios y roles</h1>
     <p class="sub">Una persona puede tener varios roles (por ejemplo, un médico que también es paciente).</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
     <form class="card fila" (ngSubmit)="cargar(1)">
       <div class="campo"><label for="q">Buscar</label>
         <input id="q" name="q" maxlength="100" [(ngModel)]="f.q" placeholder="nombre, apellido, correo o cédula" /></div>
@@ -26,6 +27,7 @@ import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
           <option value="1">Activos</option><option value="0">Inactivos</option></select></div>
       <div class="campo"><button type="submit">Buscar</button></div>
     </form>
+    <div class="barra-acciones"><button type="button" (click)="nuevoUsuario.set(true)">+ Crear usuario</button></div>
     <div class="card tabla-scroll">
       <table>
         <thead><tr><th>Usuario</th><th>Cédula</th><th>Roles</th><th>Último ingreso</th><th>Estado</th><th>Agregar rol</th></tr></thead>
@@ -74,34 +76,41 @@ import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
       <app-paginador [pagina]="usuarios()" (cambiar)="cargar($event)" />
     </div>
 
-    <form class="card" (ngSubmit)="crear()">
-      <h2>Crear usuario</h2>
-      <div class="fila">
-        <div class="campo"><label>Cédula @if (buscandoCedula()) { <small class="muted">(buscando…)</small> }</label>
-          <input name="ce" soloNumeros [(ngModel)]="n.cedula" (ngModelChange)="alCambiarCedula($event)" maxlength="10" required /></div>
-        <div class="campo"><label>Nombres</label><input name="no" soloLetras [(ngModel)]="n.nombres" required /></div>
-        <div class="campo"><label>Apellidos</label><input name="ap" soloLetras [(ngModel)]="n.apellidos" required /></div>
-      </div>
-      <div class="fila">
-        <div class="campo"><label>Fecha de nacimiento</label><input type="date" name="fn" nacimiento [(ngModel)]="n.fecha_nacimiento" required /></div>
-        <div class="campo"><label>Sexo</label><select name="se" [(ngModel)]="n.sexo"><option value="F">Femenino</option><option value="M">Masculino</option><option value="O">Sin especificar</option></select></div>
-        <div class="campo"><label>Teléfono</label><input name="te" soloNumeros maxlength="10" [(ngModel)]="n.telefono" /></div>
-      </div>
-      <div class="fila">
-        <div class="campo"><label>Correo</label><input type="email" name="em" maxlength="150" [(ngModel)]="n.email" required /></div>
-        <div class="campo"><label>Contraseña inicial</label><input type="password" name="pw" [(ngModel)]="n.password" required autocomplete="new-password" /></div>
-        <div class="campo"><label>Rol</label><select name="ro" [(ngModel)]="n.rol">
-          @for (r of roles; track r) { <option [value]="r">{{ nombre(r) }}</option> }</select></div>
-      </div>
-      @if (n.rol === 'MEDICO' || n.rol === 'LABORATORISTA') {
+    @if (nuevoUsuario()) {
+
+      <app-modal titulo="Crear usuario" (cerrar)="nuevoUsuario.set(false)">
+
+        <form (ngSubmit)="crear()">
         <div class="fila">
-          <div class="campo"><label>Registro profesional</label><input name="rp" maxlength="30" [(ngModel)]="n.registro_profesional" required /></div>
-          <div class="campo"><label>{{ n.rol === 'MEDICO' ? 'Especialidad' : 'Área' }}</label><input name="es" maxlength="100" [(ngModel)]="n.especialidad_o_area" /></div>
+          <div class="campo"><label>Cédula @if (buscandoCedula()) { <small class="muted">(buscando…)</small> }</label>
+            <input name="ce" soloNumeros [(ngModel)]="n.cedula" (ngModelChange)="alCambiarCedula($event)" maxlength="10" required /></div>
+          <div class="campo"><label>Nombres</label><input name="no" soloLetras [(ngModel)]="n.nombres" required /></div>
+          <div class="campo"><label>Apellidos</label><input name="ap" soloLetras [(ngModel)]="n.apellidos" required /></div>
         </div>
-      }
-      <button type="submit">Crear usuario</button>
-      <small class="muted"> La cédula se valida con el dígito verificador. Contraseña: mínimo 8 caracteres con letras y números.</small>
-    </form>
+        <div class="fila">
+          <div class="campo"><label>Fecha de nacimiento</label><input type="date" name="fn" nacimiento [(ngModel)]="n.fecha_nacimiento" required /></div>
+          <div class="campo"><label>Sexo</label><select name="se" [(ngModel)]="n.sexo"><option value="F">Femenino</option><option value="M">Masculino</option><option value="O">Sin especificar</option></select></div>
+          <div class="campo"><label>Teléfono</label><input name="te" soloNumeros maxlength="10" [(ngModel)]="n.telefono" /></div>
+        </div>
+        <div class="fila">
+          <div class="campo"><label>Correo</label><input type="email" name="em" maxlength="150" [(ngModel)]="n.email" required /></div>
+          <div class="campo"><label>Contraseña inicial</label><input type="password" name="pw" [(ngModel)]="n.password" required autocomplete="new-password" /></div>
+          <div class="campo"><label>Rol</label><select name="ro" [(ngModel)]="n.rol">
+            @for (r of roles; track r) { <option [value]="r">{{ nombre(r) }}</option> }</select></div>
+        </div>
+        @if (n.rol === 'MEDICO' || n.rol === 'LABORATORISTA') {
+          <div class="fila">
+            <div class="campo"><label>Registro profesional</label><input name="rp" maxlength="30" [(ngModel)]="n.registro_profesional" required /></div>
+            <div class="campo"><label>{{ n.rol === 'MEDICO' ? 'Especialidad' : 'Área' }}</label><input name="es" maxlength="100" [(ngModel)]="n.especialidad_o_area" /></div>
+          </div>
+        }
+        <button type="submit">Crear usuario</button>
+        <small class="muted"> La cédula se valida con el dígito verificador. Contraseña: mínimo 8 caracteres con letras y números.</small>
+      </form>
+
+      </app-modal>
+
+    }
   `,
   styles: `.clave { margin-top: 6px; } .mini { gap: 6px; flex-wrap: nowrap; } .mini input { width: 130px; } .badge { margin: 1px; }`,
 })
@@ -114,6 +123,7 @@ export class Usuarios implements OnInit {
   protected readonly sucursales = signal<Laboratorio[]>([]);
   protected f = { q: '', rol: '', activo: '' };
   protected readonly error = signal('');
+  protected readonly nuevoUsuario = signal(false);
   protected readonly aviso = signal('');
   protected rolNuevo: Record<number, string> = {};
   protected registro: Record<number, string> = {};
@@ -209,6 +219,7 @@ export class Usuarios implements OnInit {
       await this.api.post('/api/usuarios', { ...this.n, telefono: this.n.telefono || null,
         registro_profesional: this.n.registro_profesional || null, especialidad_o_area: this.n.especialidad_o_area || null });
       this.n = this.vacio();
+      this.nuevoUsuario.set(false);
     }, 'Usuario creado.');
   }
 

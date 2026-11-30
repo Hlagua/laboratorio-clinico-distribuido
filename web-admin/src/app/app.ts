@@ -226,11 +226,47 @@ export class App {
   protected sinEmojis(e: Event) {
     const el = e.target as HTMLInputElement | HTMLTextAreaElement | null;
     if (!el || !('value' in el) || (el as HTMLInputElement).type === 'file') return;
-    const limpio = el.value.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '');
+    let limpio = el.value.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '');
+    const tipo = this.tipoCampo(el);
+    if (tipo) limpio = limpio.replace(/\D/g, '').slice(0, tipo === 'ruc' ? 13 : 10);
+    if ((el as HTMLInputElement).type === 'number') limpio = limpio.replace(/[^\d.,-]/g, '');
     if (limpio !== el.value) {
       el.value = limpio;
       el.dispatchEvent(new Event('input'));
     }
+  }
+
+  /** Cédula / RUC / teléfono, por el id, el nombre, el marcador o la etiqueta del campo. */
+  private tipoCampo(el: HTMLInputElement | HTMLTextAreaElement): 'cedula' | 'ruc' | 'telefono' | null {
+    if (el instanceof HTMLTextAreaElement || !['text', 'search', 'tel', ''].includes(el.type)) return null;
+    const etiqueta = el.id ? document.querySelector(`label[for="${el.id}"]`)?.textContent ?? '' : '';
+    const pista = `${el.id} ${el.name} ${el.placeholder} ${el.getAttribute('aria-label') ?? ''} ${etiqueta}`.toLowerCase();
+    if (/ruc|identificaci/.test(pista)) return 'ruc';
+    if (/c[eé]dula|\bce\b|\bci\b/.test(pista)) return 'cedula';
+    if (/tel[eé]fono/.test(pista)) return 'telefono';
+    return null;
+  }
+
+  /** Al entrar a un campo: largo máximo coherente si no lo tiene y teclado numérico donde corresponde. */
+  @HostListener('document:focusin', ['$event'])
+  protected limites(e: FocusEvent) {
+    const el = e.target as HTMLInputElement | HTMLTextAreaElement | null;
+    if (!el || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+    const tipo = this.tipoCampo(el);
+    if (tipo) {
+      el.setAttribute('maxlength', tipo === 'ruc' ? '13' : '10');
+      el.setAttribute('inputmode', 'numeric');
+      return;
+    }
+    if (el.maxLength > 0 || ['number', 'date', 'time', 'checkbox', 'radio', 'file', 'color', 'range'].includes(el.type)) return;
+    el.setAttribute('maxlength', el instanceof HTMLTextAreaElement ? '2000' : el.type === 'search' ? '80' : '120');
+  }
+
+  /** En los campos numéricos no se aceptan letras ni la "e" de la notación científica. */
+  @HostListener('document:keydown', ['$event'])
+  protected soloNumerico(e: KeyboardEvent) {
+    const el = e.target as HTMLInputElement | null;
+    if (el?.type === 'number' && ['e', 'E', '+'].includes(e.key)) e.preventDefault();
   }
 
   protected cambiar(r: Rol) {

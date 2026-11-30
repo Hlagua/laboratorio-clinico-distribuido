@@ -3,23 +3,22 @@ import { FormsModule } from '@angular/forms';
 import { Api, mensajeError } from '../core/api';
 import { hoyIso } from '../core/formato';
 import { Laboratorio } from '../core/modelos';
+import { Buscador, Mensajes } from '../core/ui';
 
 /** Turnos de toma de muestras de cada sucursal (lunes a sábado). Los de los médicos se arman en "Horarios de médicos". */
 @Component({
   selector: 'app-franjas',
-  imports: [FormsModule],
+  imports: [Buscador, Mensajes, FormsModule],
   template: `
     <h1>Turnos de toma de muestras</h1>
     <p class="sub">Cada sucursal tiene sus turnos. El paciente los ve en un calendario de hasta 3 meses al pedir sus
       exámenes. Lunes a sábado; los turnos que ya existen no se duplican.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
 
     <form class="card" (ngSubmit)="generar()">
       <div class="campo"><label for="fs">Sucursal</label>
-        <select id="fs" name="fs" [(ngModel)]="fr.laboratorio_id">
-          @for (l of sucursales(); track l.laboratorio_id) { <option [ngValue]="l.laboratorio_id">{{ l.nombre }}</option> }
-        </select></div>
+        <app-buscador idCampo="fs" [opciones]="opcionesSucursales()" [(valor)]="fr.laboratorio_id" marcador="Buscar sucursal" /></div>
       <div class="fila">
         <div class="campo"><label for="fd">Desde</label><input id="fd" type="date" name="d" [min]="hoy" [(ngModel)]="fr.desde" required /></div>
         <div class="campo"><label for="fh">Hasta (máx. 3 meses)</label><input id="fh" type="date" name="h" [min]="fr.desde" [(ngModel)]="fr.hasta" required /></div>
@@ -42,6 +41,8 @@ export class Franjas implements OnInit {
   protected fr = { laboratorio_id: null as number | null, desde: hoyIso(), hasta: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
     hora_inicio: '07:00', hora_fin: '11:00', intervalo_minutos: 30, capacidad: 3 };
   protected readonly error = signal('');
+  protected readonly opcionesSucursales = computed(() =>
+    this.sucursales().map((l) => ({ id: l.laboratorio_id, texto: l.nombre, detalle: l.direccion ?? '' })));
   protected readonly aviso = signal('');
 
   async ngOnInit() {

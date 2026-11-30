@@ -4,16 +4,17 @@ import { Api, mensajeError } from '../core/api';
 import { AuthService, NOMBRE_ROL } from '../core/auth';
 import { hoyIso } from '../core/formato';
 import { Cita, SolicitudResumen, Tratamiento } from '../core/modelos';
+import { Mensajes } from '../core/ui';
 
 interface Indicador { titulo: string; valor: number | string; detalle: string; ruta: string }
 
 @Component({
   selector: 'app-inicio',
-  imports: [RouterLink],
+  imports: [Mensajes, RouterLink],
   template: `
     <h1>Hola, {{ auth.usuario()?.nombre }}</h1>
     <p class="sub">Está trabajando como <strong>{{ nombreRol[auth.rolActivo()!] }}</strong>.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
+    <app-mensajes [error]="error" />
     <div class="grid">
       @for (i of indicadores(); track i.titulo) {
         <a class="card enlace" [routerLink]="i.ruta">

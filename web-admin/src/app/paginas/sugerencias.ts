@@ -4,6 +4,7 @@ import { Api, mensajeError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { claseEstado, fechaHora, hoyIso, textoEstado } from '../core/formato';
 import { GuiaClinica, Sugerencia } from '../core/modelos';
+import { Mensajes } from '../core/ui';
 
 /**
  * Sugerencias de diagnóstico de la base de conocimientos para una solicitud.
@@ -12,7 +13,7 @@ import { GuiaClinica, Sugerencia } from '../core/modelos';
  */
 @Component({
   selector: 'app-sugerencias',
-  imports: [FormsModule],
+  imports: [Mensajes, FormsModule],
   template: `
     <div class="card panel">
       <div class="entre">
@@ -22,8 +23,8 @@ import { GuiaClinica, Sugerencia } from '../core/modelos';
         </div>
         <button class="secundario chico" (click)="evaluar()" [disabled]="cargando()">Volver a evaluar</button>
       </div>
-      @if (error()) { <div class="alerta error">{{ error() }}</div> }
-      @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+      <app-mensajes [error]="error" [aviso]="aviso" />
+      
 
       @for (s of lista(); track s.sugerencia_id) {
         <div class="sug" [class.hecha]="s.estado !== 'PENDIENTE'">

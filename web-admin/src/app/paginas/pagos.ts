@@ -4,15 +4,16 @@ import { Api, mensajeError } from '../core/api';
 import { claseEstado, dinero, fechaHora, textoEstado } from '../core/formato';
 import { Pago } from '../core/modelos';
 import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
+import { Mensajes, Modal } from '../core/ui';
 
 @Component({
   selector: 'app-pagos',
-  imports: [FormsModule, Paginador],
+  imports: [Mensajes, Modal, FormsModule, Paginador],
   template: `
     <h1>Pagos y reembolsos</h1>
     <p class="sub">Pagos con Stripe (modo prueba) y transferencias con QR. Los pagos de Stripe se confirman solos por webhook.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
     <form class="card fila" (ngSubmit)="cargar(1)">
       <div class="campo"><label for="e">Estado</label>
         <select id="e" name="e" [(ngModel)]="estado">
@@ -56,8 +57,8 @@ import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
     </div>
 
     @if (seleccionado(); as p) {
-      <form class="card" (ngSubmit)="reembolsar()">
-        <h2>Reembolso del pago #{{ p.pago_id }} ({{ p.solicitud_codigo }})</h2>
+      <app-modal [titulo]="'Reembolso del pago #' + p.pago_id + ' (' + p.solicitud_codigo + ')'" (cerrar)="seleccionado.set(null)">
+      <form (ngSubmit)="reembolsar()">
         <p class="muted">Pagado {{ dinero(p.monto) }} · ya reembolsado {{ dinero(p.monto_reembolsado) }} ·
           disponible {{ dinero(p.monto - p.monto_reembolsado) }}
           @if (p.metodo === 'STRIPE') { · se devolverá a la tarjeta por Stripe }</p>
@@ -70,6 +71,7 @@ import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
           <button type="button" class="secundario" (click)="seleccionado.set(null)">Cancelar</button>
         </div>
       </form>
+      </app-modal>
     }
   `,
   styles: `.acciones { white-space: nowrap; } .acciones button { margin: 2px; }`,

@@ -3,17 +3,18 @@ import { FormsModule } from '@angular/forms';
 import { Api, mensajeError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { dinero, hoyIso } from '../core/formato';
+import { Mensajes } from '../core/ui';
 
 interface FilaIngreso { dia: string; metodo: string; pagos: number; bruto: number; reembolsado: number; neto: number }
 interface FilaExamen { codigo: string; nombre: string; solicitados: number; con_resultado: number }
 
 @Component({
   selector: 'app-reportes',
-  imports: [FormsModule],
+  imports: [Mensajes, FormsModule],
   template: `
     <h1>Reportes</h1>
     <p class="sub">Información para la gestión del laboratorio.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
+    <app-mensajes [error]="error" />
 
     @if (auth.tiene('ADMIN')) {
       <div class="card">

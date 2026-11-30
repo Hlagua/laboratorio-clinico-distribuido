@@ -98,3 +98,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Buscador sobre las tablas paginadas */
 .buscador { margin-bottom: 10px; }
 .buscador input { width: 100%; max-width: 420px; }
+
+/* Botón que abre el formulario en un modal (arriba de las tablas). */
+.barra-acciones { display: flex; justify-content: flex-end; gap: 8px; margin: 0 0 10px; }

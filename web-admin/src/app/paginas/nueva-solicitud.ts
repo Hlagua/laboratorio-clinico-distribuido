@@ -5,14 +5,15 @@ import { Router } from '@angular/router';
 import { Api, mensajeError } from '../core/api';
 import { dinero } from '../core/formato';
 import { Paciente, Solicitud, TipoExamen } from '../core/modelos';
+import { Mensajes } from '../core/ui';
 
 @Component({
   selector: 'app-nueva-solicitud',
-  imports: [FormsModule, SoloNumeros, SoloLetras, Nacimiento],
+  imports: [Mensajes, FormsModule, SoloNumeros, SoloLetras, Nacimiento],
   template: `
     <h1>Nueva solicitud de exámenes</h1>
     <p class="sub">Para pacientes atendidos en ventanilla o por orden médica.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
+    <app-mensajes [error]="error" />
 
     <div class="card">
       <h2>1. Paciente</h2>

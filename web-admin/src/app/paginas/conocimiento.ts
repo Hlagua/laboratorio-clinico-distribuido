@@ -5,6 +5,7 @@ import { Api, mensajeError } from '../core/api';
 import { AuthService } from '../core/auth';
 import { Diagnostico, Medicamento, Regla, TipoExamen } from '../core/modelos';
 import { paginarLocal, Paginador } from '../core/paginador';
+import { Buscador, Mensajes, Modal } from '../core/ui';
 
 interface CondicionNueva { parametro_id: number | null; operador: string; valor: number | null; valor2: number | null }
 
@@ -12,13 +13,13 @@ const SIMBOLO: Record<string, string> = { '<': '<', '<=': '≤', '>': '>', '>=':
 
 @Component({
   selector: 'app-conocimiento',
-  imports: [FormsModule, Paginador, RouterLink, RouterLinkActive],
+  imports: [Buscador, Mensajes, Modal, FormsModule, Paginador, RouterLink, RouterLinkActive],
   template: `
     <h1>Base de conocimientos</h1>
     <p class="sub">Reglas que relacionan resultados de laboratorio con diagnósticos CIE-10. El motor las evalúa al registrar
       resultados y el médico acepta o descarta cada sugerencia; esas respuestas miden la precisión de cada regla.</p>
-    @if (error()) { <div class="alerta error">{{ error() }}</div> }
-    @if (aviso()) { <div class="alerta ok">{{ aviso() }}</div> }
+    <app-mensajes [error]="error" [aviso]="aviso" />
+    
 
     <nav class="pestanas" aria-label="Secciones de la base de conocimientos">
       <a routerLink="/conocimiento/reglas" routerLinkActive="activa">Reglas diagnósticas</a>
@@ -27,6 +28,7 @@ const SIMBOLO: Record<string, string> = { '<': '<', '<=': '≤', '>': '>', '>=':
     </nav>
 
     @if (seccion() === 'reglas') {
+    <div class="barra-acciones"><button type="button" (click)="nuevaRegla.set(true)">+ Nueva regla</button></div>
     <div class="card tabla-scroll">
       <h2>Reglas diagnósticas</h2>
       <div class="buscador"><input type="search" placeholder="Buscar por código, diagnóstico o CIE-10" [ngModel]="qr()" (ngModelChange)="qr.set($event); pr.set(1)" /></div>
@@ -57,45 +59,44 @@ const SIMBOLO: Record<string, string> = { '<': '<', '<=': '≤', '>': '>', '>=':
       <app-paginador [pagina]="vistaReglas()" (cambiar)="pr.set($event)" />
     </div>
     @if (auth.tiene('ADMIN')) { 
-      <form class="card" (ngSubmit)="guardar()">
-        <h2>Nueva regla (o reemplazar una existente con el mismo código)</h2>
-        <div class="fila">
-          <div class="campo"><label>Código</label><input name="c" maxlength="30" [(ngModel)]="n.codigo" placeholder="R-..." required /></div>
-          <div class="campo" style="flex: 2"><label>Diagnóstico</label>
-            <select name="d" [(ngModel)]="n.diagnostico_id" required>
-              @for (d of diagnosticos(); track d.diagnostico_id) { <option [ngValue]="d.diagnostico_id">{{ d.codigo_cie10 }} · {{ d.nombre }}</option> }
-            </select></div>
-        </div>
-        <div class="fila">
-          <div class="campo"><label>Se cumple si</label><select name="l" [(ngModel)]="n.logica">
-            <option value="TODAS">todas las condiciones</option><option value="ALGUNA">alguna condición</option></select></div>
-          <div class="campo"><label>Confianza</label><select name="cf" [(ngModel)]="n.confianza">
-            <option value="BAJA">baja</option><option value="MEDIA">media</option><option value="ALTA">alta</option></select></div>
-          <div class="campo"><label>Sexo</label><select name="s" [(ngModel)]="n.sexo">
-            <option value="">cualquiera</option><option value="F">mujeres</option><option value="M">hombres</option></select></div>
-        </div>
-        <h3>Condiciones</h3>
-        @for (c of n.condiciones; track $index) {
-          <div class="fila mini">
-            <select [name]="'p' + $index" [(ngModel)]="c.parametro_id">
-              @for (p of parametros(); track p.parametro_id) { <option [ngValue]="p.parametro_id">{{ p.nombre }}</option> }
-            </select>
-            <select [name]="'o' + $index" [(ngModel)]="c.operador">
-              <option value="<">&lt;</option><option value="<=">≤</option><option value=">">&gt;</option><option value=">=">≥</option><option value="ENTRE">entre</option>
-            </select>
-            <input type="number" step="any" [name]="'v' + $index" [(ngModel)]="c.valor" placeholder="valor" />
-            @if (c.operador === 'ENTRE') { <input type="number" step="any" [name]="'v2' + $index" [(ngModel)]="c.valor2" placeholder="hasta" /> }
-            <button type="button" class="secundario chico" (click)="n.condiciones.splice($index, 1)">Quitar</button>
+      @if (nuevaRegla()) {
+        <app-modal titulo="Nueva regla" (cerrar)="nuevaRegla.set(false)">
+          <form (ngSubmit)="guardar()">
+          <div class="fila">
+            <div class="campo"><label>Código</label><input name="c" maxlength="30" [(ngModel)]="n.codigo" placeholder="R-..." required /></div>
+            <div class="campo" style="flex: 2"><label>Diagnóstico</label>
+              <app-buscador [opciones]="opcionesDiagnosticos()" [(valor)]="n.diagnostico_id" marcador="Buscar por CIE-10 o nombre" /></div>
           </div>
-        }
-        <button type="button" class="secundario chico" (click)="n.condiciones.push(condicion())">+ Condición</button>
-        <div class="campo"><label>Recomendación al médico</label><input name="r" maxlength="500" [(ngModel)]="n.recomendacion" required /></div>
-        <div class="fila">
-          <div class="campo"><label>Fuente</label><input name="f" maxlength="200" [(ngModel)]="n.fuente" /></div>
-          <div class="campo"><label>Guía clínica (clave en MongoDB)</label><input name="g" maxlength="50" [(ngModel)]="n.guia_clave" placeholder="diabetes, anemia…" /></div>
-        </div>
-        <button type="submit">Guardar regla</button>
-      </form>
+          <div class="fila">
+            <div class="campo"><label>Se cumple si</label><select name="l" [(ngModel)]="n.logica">
+              <option value="TODAS">todas las condiciones</option><option value="ALGUNA">alguna condición</option></select></div>
+            <div class="campo"><label>Confianza</label><select name="cf" [(ngModel)]="n.confianza">
+              <option value="BAJA">baja</option><option value="MEDIA">media</option><option value="ALTA">alta</option></select></div>
+            <div class="campo"><label>Sexo</label><select name="s" [(ngModel)]="n.sexo">
+              <option value="">cualquiera</option><option value="F">mujeres</option><option value="M">hombres</option></select></div>
+          </div>
+          <h3>Condiciones</h3>
+          @for (c of n.condiciones; track $index) {
+            <div class="fila mini">
+              <app-buscador [opciones]="opcionesParametros()" [(valor)]="c.parametro_id" marcador="Parámetro" />
+              <select [name]="'o' + $index" [(ngModel)]="c.operador">
+                <option value="<">&lt;</option><option value="<=">≤</option><option value=">">&gt;</option><option value=">=">≥</option><option value="ENTRE">entre</option>
+              </select>
+              <input type="number" step="any" [name]="'v' + $index" [(ngModel)]="c.valor" placeholder="valor" />
+              @if (c.operador === 'ENTRE') { <input type="number" step="any" [name]="'v2' + $index" [(ngModel)]="c.valor2" placeholder="hasta" /> }
+              <button type="button" class="secundario chico" (click)="n.condiciones.splice($index, 1)">Quitar</button>
+            </div>
+          }
+          <button type="button" class="secundario chico" (click)="n.condiciones.push(condicion())">+ Condición</button>
+          <div class="campo"><label>Recomendación al médico</label><input name="r" maxlength="500" [(ngModel)]="n.recomendacion" required /></div>
+          <div class="fila">
+            <div class="campo"><label>Fuente</label><input name="f" maxlength="200" [(ngModel)]="n.fuente" /></div>
+            <div class="campo"><label>Guía clínica (clave en MongoDB)</label><input name="g" maxlength="50" [(ngModel)]="n.guia_clave" placeholder="diabetes, anemia…" /></div>
+          </div>
+          <button type="submit">Guardar regla</button>
+        </form>
+        </app-modal>
+      }
      }
     }
 
@@ -117,6 +118,7 @@ const SIMBOLO: Record<string, string> = { '<': '<', '<=': '≤', '>': '>', '>=':
     }
 
     @if (seccion() === 'medicamentos') {
+    <div class="barra-acciones"><button type="button" (click)="nuevoMedicamento.set(true)">+ Agregar medicamento</button></div>
     <div class="card tabla-scroll">
       <h2>Medicamentos (vademécum)</h2>
       <p class="muted">Al recetar, el sistema propone los medicamentos de los diagnósticos sugeridos y completa su dosis e
@@ -138,26 +140,29 @@ const SIMBOLO: Record<string, string> = { '<': '<', '<=': '≤', '>': '>', '>=':
     </div>
 
     @if (auth.tiene('ADMIN')) {
-      <form class="card" (ngSubmit)="guardarMedicamento()">
-        <h2>Agregar o actualizar un medicamento</h2>
-        <div class="fila">
-          <div class="campo"><label>Nombre genérico</label><input name="mn" maxlength="120" [(ngModel)]="med.nombre" required /></div>
-          <div class="campo"><label>Presentación</label><input name="mp" maxlength="120" [(ngModel)]="med.presentacion" placeholder="Tableta 500 mg" required /></div>
-          <div class="campo"><label>Vía</label><input name="mv" maxlength="30" [(ngModel)]="med.via" /></div>
-        </div>
-        <div class="fila">
-          <div class="campo"><label>Dosis</label><input name="md" maxlength="60" [(ngModel)]="med.dosis" placeholder="1 tableta (500 mg)" required /></div>
-          <div class="campo"><label>Frecuencia</label><input name="mf" maxlength="60" [(ngModel)]="med.frecuencia" placeholder="cada 12 horas" required /></div>
-          <div class="campo"><label>Duración (días)</label><input name="mdu" type="number" min="1" [(ngModel)]="med.duracion_dias" /></div>
-        </div>
-        <div class="campo"><label>Indicaciones (cómo tomarlo)</label><textarea name="mi" maxlength="1000" [(ngModel)]="med.indicaciones" required></textarea></div>
-        <div class="campo"><label>Advertencias</label><input name="ma" maxlength="500" [(ngModel)]="med.advertencias" /></div>
-        <div class="campo"><label>Se sugiere para (diagnósticos)</label>
-          <select name="mdx" multiple size="5" [(ngModel)]="med.diagnosticos">
-            @for (d of diagnosticos(); track d.diagnostico_id) { <option [ngValue]="d.diagnostico_id">{{ d.codigo_cie10 }} · {{ d.nombre }}</option> }
-          </select><small class="muted">Ctrl + clic para elegir varios. Si el nombre y la presentación ya existen, se actualiza.</small></div>
-        <button type="submit" [disabled]="!med.nombre || !med.presentacion || !med.dosis || !med.frecuencia || !med.indicaciones">Guardar medicamento</button>
-      </form>
+      @if (nuevoMedicamento()) {
+        <app-modal titulo="Agregar o actualizar un medicamento" (cerrar)="nuevoMedicamento.set(false)">
+          <form (ngSubmit)="guardarMedicamento()">
+          <div class="fila">
+            <div class="campo"><label>Nombre genérico</label><input name="mn" maxlength="120" [(ngModel)]="med.nombre" required /></div>
+            <div class="campo"><label>Presentación</label><input name="mp" maxlength="120" [(ngModel)]="med.presentacion" placeholder="Tableta 500 mg" required /></div>
+            <div class="campo"><label>Vía</label><input name="mv" maxlength="30" [(ngModel)]="med.via" /></div>
+          </div>
+          <div class="fila">
+            <div class="campo"><label>Dosis</label><input name="md" maxlength="60" [(ngModel)]="med.dosis" placeholder="1 tableta (500 mg)" required /></div>
+            <div class="campo"><label>Frecuencia</label><input name="mf" maxlength="60" [(ngModel)]="med.frecuencia" placeholder="cada 12 horas" required /></div>
+            <div class="campo"><label>Duración (días)</label><input name="mdu" type="number" min="1" [(ngModel)]="med.duracion_dias" /></div>
+          </div>
+          <div class="campo"><label>Indicaciones (cómo tomarlo)</label><textarea name="mi" maxlength="1000" [(ngModel)]="med.indicaciones" required></textarea></div>
+          <div class="campo"><label>Advertencias</label><input name="ma" maxlength="500" [(ngModel)]="med.advertencias" /></div>
+          <div class="campo"><label>Se sugiere para (diagnósticos)</label>
+            <select name="mdx" multiple size="5" [(ngModel)]="med.diagnosticos">
+              @for (d of diagnosticos(); track d.diagnostico_id) { <option [ngValue]="d.diagnostico_id">{{ d.codigo_cie10 }} · {{ d.nombre }}</option> }
+            </select><small class="muted">Ctrl + clic para elegir varios. Si el nombre y la presentación ya existen, se actualiza.</small></div>
+          <button type="submit" [disabled]="!med.nombre || !med.presentacion || !med.dosis || !med.frecuencia || !med.indicaciones">Guardar medicamento</button>
+        </form>
+        </app-modal>
+      }
 
     }
     }
@@ -190,6 +195,12 @@ export class Conocimiento implements OnInit {
   protected readonly vistaDiag = computed(() => paginarLocal(this.diagnosticos(), this.pd(), this.qd(),
     (d) => `${d.codigo_cie10} ${d.nombre} ${d.descripcion} ${d.protocolo}`));
   protected readonly error = signal('');
+  protected readonly opcionesDiagnosticos = computed(() =>
+    this.diagnosticos().map((d) => ({ id: d.diagnostico_id, texto: `${d.codigo_cie10} · ${d.nombre}` })));
+  protected readonly opcionesParametros = computed(() =>
+    this.parametros().map((p) => ({ id: p.parametro_id, texto: p.nombre })));
+  protected readonly nuevoMedicamento = signal(false);
+  protected readonly nuevaRegla = signal(false);
   protected readonly aviso = signal('');
   protected n = this.vacia();
 
@@ -252,6 +263,7 @@ export class Conocimiento implements OnInit {
       });
       this.aviso.set(`Medicamento ${this.med.nombre} guardado.`);
       this.med = this.medicamentoVacio();
+      this.nuevoMedicamento.set(false);
       await this.cargar();
     } catch (e) {
       this.error.set(mensajeError(e));
@@ -267,6 +279,7 @@ export class Conocimiento implements OnInit {
       await this.api.post('/api/conocimiento/reglas', { ...this.n, sexo: this.n.sexo || null, fuente: this.n.fuente || null,
         guia_clave: this.n.guia_clave || null, condiciones });
       this.n = this.vacia();
+      this.nuevaRegla.set(false);
     }, 'Regla guardada.');
   }
 
