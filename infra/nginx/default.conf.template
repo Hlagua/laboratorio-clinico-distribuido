@@ -25,10 +25,40 @@ server {
     listen 80;
     server_name _;
 
+    # Sonda del balanceador. Con APIs en esta VM: 200 (atiende). Sin APIs:
+    #   - si la otra VM SÍ tiene APIs -> 503: esta sale y todo va a la otra;
+    #   - si la otra tampoco (o está apagada) -> 200: esta se queda para entregar
+    #     la página y que el usuario vea "Sistema en mantenimiento" (si las dos
+    #     salieran, quien entra de cero vería el error del navegador).
     location = /health {
         access_log off;
         proxy_pass http://apis;
         proxy_set_header Host $host;
+        proxy_connect_timeout 1s;
+        proxy_read_timeout 3s;
+        recursive_error_pages on;          # para que valga el error_page de @sonda_sin_apis
+        error_page 502 504 = @sonda_sin_apis;
+    }
+    location @sonda_sin_apis {
+        rewrite ^ /sonda/vm-con-apis break;
+        proxy_pass http://${ACME_OTRA_VM};
+        proxy_connect_timeout 1s;
+        proxy_read_timeout 2s;
+        proxy_intercept_errors on;
+        error_page 409 = @fuera_del_balanceador;           # la otra VM atiende
+        error_page 403 404 500 502 503 504 = @se_queda_para_mantenimiento;
+    }
+    location @fuera_del_balanceador { return 503 "sin APIs; atiende la otra VM\n"; }
+    location @se_queda_para_mantenimiento { return 200 "sin APIs en ninguna VM: muestra mantenimiento\n"; }
+
+    # Lo consulta la otra VM: 409 si las APIs de esta VM responden (ver arriba).
+    location = /sonda/vm-con-apis {
+        access_log off;
+        allow 172.16.0.0/24;
+        deny all;
+        proxy_pass http://apis/sonda/otra-vm;
+        proxy_connect_timeout 1s;
+        proxy_read_timeout 2s;
     }
 
     # Reto HTTP-01 de Let's Encrypt. El balanceador puede enviar la

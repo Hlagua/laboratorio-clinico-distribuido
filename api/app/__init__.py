@@ -94,6 +94,12 @@ def create_app() -> Flask:
         Muestra la VM y el estado de Azure SQL, Supabase y MongoDB."""
         return jsonify(estado="ok", **monitor.estado())
 
+    @app.get("/sonda/otra-vm")
+    def sonda_otra_vm():
+        """Lo pide el Nginx de la OTRA VM cuando sus APIs no responden: un 409 le dice que
+        esta VM sí atiende, y entonces aquella sale del balanceador. No toca ninguna base."""
+        return jsonify(instancia=config.INSTANCIA, vm=config.VM or None, atiende=True), 409
+
     @app.get("/api/estado")
     def estado():
         return jsonify(monitor.estado())

@@ -164,7 +164,7 @@ Preparación: ingresar al sistema, abrir una pantalla y escribir algo en un form
 - Sin tocar nada, en ≤ 25 s aparece **«Sistema en mantenimiento»** (latido a `/health` cada 10 s) y bloquea el sistema.
 - `docker start ...` en las dos VM: en ≤ 15 s la pantalla se quita sola, **sin recargar**, en la misma página y con lo escrito intacto.
 
-Quien entra de cero con las 4 APIs caídas ve el error del navegador (la sonda marca las dos VM como caídas). Con Azure SQL caída no aparece esta pantalla sino la franja ámbar de contingencia.
+Quien entra de cero con las 4 APIs caídas también ve la pantalla de mantenimiento: una VM sin APIs solo sale del balanceador si la otra sí atiende; si ninguna atiende, las dos se quedan para entregar la página. Para verlo en la sonda (dentro de una VM): `curl -s http://localhost:8080/health` → «sin APIs en ninguna VM: muestra mantenimiento» (200) o «sin APIs; atiende la otra VM» (503). Con Azure SQL caída no aparece esta pantalla sino la franja ámbar de contingencia.
 
 ### 5.4 Prueba de carga: 1 API frente a 4 (Locust)
 ```powershell
