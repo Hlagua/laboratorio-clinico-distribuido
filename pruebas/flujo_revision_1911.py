@@ -86,6 +86,8 @@ labs = requests.get(D + "/api/laboratorios", timeout=60).json()
 ok(any(l["propio"] for l in labs) and any(not l["propio"] for l in labs), "12. hay laboratorio propio y externos", ", ".join(l["nombre"] for l in labs))
 r = pedir("POST", "/api/laboratorios", adm, "ADMIN", json={"nombre": f"Laboratorio Prueba {date.today():%d%m}", "telefono": "032999999"})
 ok(r.status_code in (201, 409), "13. el administrador crea un laboratorio", str(r.status_code))
+# Se desactiva al terminar: si no, el paciente lo vería en su lista de laboratorios externos.
+nuevo_lab = r.json().get("laboratorio_id") if r.status_code == 201 else None
 catalogo = requests.get(D + "/api/examenes/catalogo", timeout=60).json()
 glucosa = next(t for t in catalogo if "Glucosa" in t["nombre"])
 s = pedir("POST", "/api/solicitudes", pac, "PACIENTE", json={"examenes": [glucosa["tipo_examen_id"]]}).json()
@@ -117,4 +119,6 @@ r = pedir("POST", f"/api/solicitudes/{propia['solicitud_id']}/resultado-externo"
           json={"nombre": "x.pdf", "contenido_base64": base64.b64encode(buf.getvalue()).decode()})
 ok(r.status_code == 409, "18. en una solicitud de nuestro laboratorio no se sube PDF externo (409)")
 
+if nuevo_lab:
+    pedir("PATCH", f"/api/laboratorios/{nuevo_lab}", adm, "ADMIN", json={"activo": False})
 print(f"\n{sum(R)}/{len(R)} correctas")

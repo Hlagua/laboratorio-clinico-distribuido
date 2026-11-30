@@ -39,7 +39,8 @@ import { Paciente, Solicitud, TipoExamen } from '../core/modelos';
           <form class="registro" (ngSubmit)="registrar()">
             <p class="muted">Queda registrado sin cuenta; si luego quiere usar el portal, se registra con la misma cédula.</p>
             <div class="fila">
-              <div class="campo"><label for="rc">Cédula</label><input id="rc" name="rc" soloNumeros [(ngModel)]="np.cedula" maxlength="10" required /></div>
+              <div class="campo"><label for="rc">Cédula @if (buscandoCedula()) { <small class="muted">(buscando…)</small> }</label>
+                <input id="rc" name="rc" soloNumeros [(ngModel)]="np.cedula" (ngModelChange)="alCambiarCedula($event)" maxlength="10" required /></div>
               <div class="campo"><label for="rn">Nombres</label><input id="rn" name="rn" soloLetras [(ngModel)]="np.nombres" required /></div>
               <div class="campo"><label for="ra">Apellidos</label><input id="ra" name="ra" soloLetras [(ngModel)]="np.apellidos" required /></div>
             </div>
@@ -101,7 +102,31 @@ export class NuevaSolicitud implements OnInit {
   protected readonly error = signal('');
   protected readonly creando = signal(false);
   protected readonly nuevoPaciente = signal(false);
+  protected readonly buscandoCedula = signal(false);
   protected np = { cedula: '', nombres: '', apellidos: '', fecha_nacimiento: '', sexo: 'F', telefono: '', email: '', direccion: '' };
+
+  async alCambiarCedula(valor: string) {
+    const ci = (valor ?? '').trim();
+    if (!/^\d{10}$/.test(ci)) return;
+    this.buscandoCedula.set(true);
+    try {
+      const r = await this.api.get<{
+        encontrado: boolean; nombres?: string; apellidos?: string; fecha_nacimiento?: string;
+        sexo?: string; telefono?: string; direccion?: string; email?: string;
+      }>(`/api/auth/cedula/${ci}`);
+      if (this.np.cedula !== ci || !r.encontrado) return;
+      if (r.nombres) this.np.nombres = r.nombres;
+      if (r.apellidos) this.np.apellidos = r.apellidos;
+      if (r.fecha_nacimiento) this.np.fecha_nacimiento = r.fecha_nacimiento.slice(0, 10);
+      if (r.sexo && ['F', 'M', 'O'].includes(r.sexo)) this.np.sexo = r.sexo;
+      if (r.telefono) this.np.telefono = r.telefono;
+      if (r.email) this.np.email = r.email;
+      if (r.direccion) this.np.direccion = r.direccion;
+    } catch {
+    } finally {
+      this.buscandoCedula.set(false);
+    }
+  }
 
   async registrar() {
     this.error.set('');
@@ -136,7 +161,15 @@ export class NuevaSolicitud implements OnInit {
       const lista = await this.api.get<Paciente[]>('/api/pacientes', /^\d{10}$/.test(b) ? { cedula: b } : { q: b });
       this.pacientes.set(lista);
       if (lista.length === 1) this.paciente.set(lista[0]);
-      if (!lista.length) this.error.set('No se encontró el paciente.');
+      if (!lista.length) {
+        if (/^\d{10}$/.test(b)) {
+          this.nuevoPaciente.set(true);
+          this.np = { cedula: b, nombres: '', apellidos: '', fecha_nacimiento: '', sexo: 'F', telefono: '', email: '', direccion: '' };
+          await this.alCambiarCedula(b);
+        } else {
+          this.error.set('No se encontró el paciente.');
+        }
+      }
     } catch (e) {
       this.error.set(mensajeError(e));
     }

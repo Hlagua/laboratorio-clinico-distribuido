@@ -22,7 +22,8 @@ class Acceso extends StatefulWidget {
 class _AccesoState extends State<Acceso> {
   final _form = GlobalKey<FormState>();
   final _c = <String, TextEditingController>{
-    for (final k in ['cedula', 'nombres', 'apellidos', 'telefono', 'email', 'password', 'confirmar']) k: TextEditingController(),
+    for (final k in ['cedula', 'nombres', 'apellidos', 'telefono', 'direccion', 'email', 'password', 'confirmar'])
+      k: TextEditingController(),
   };
   bool _verClave = false;
 
@@ -69,6 +70,41 @@ class _AccesoState extends State<Acceso> {
   DateTime? _nacimiento;
   String _sexo = 'F';
   bool _enviando = false;
+  bool _buscandoCedula = false;
+  String _ultimaCedula = '';
+
+  Future<void> _alCambiarCedula(String valor) async {
+    final ci = valor.trim();
+    if (!RegExp(r'^\d{10}$').hasMatch(ci) || ci == _ultimaCedula) return;
+    _ultimaCedula = ci;
+    setState(() => _buscandoCedula = true);
+    try {
+      final r = await api.get('/api/auth/cedula/$ci') as Map<String, dynamic>;
+      if (!mounted || _c['cedula']!.text.trim() != ci) return;
+      if (r['encontrado'] == true) {
+        final nom = (r['nombres'] as String? ?? '').trim();
+        final ape = (r['apellidos'] as String? ?? '').trim();
+        if (nom.isNotEmpty) _c['nombres']!.text = nom;
+        if (ape.isNotEmpty) _c['apellidos']!.text = ape;
+        final fn = r['fecha_nacimiento'] as String?;
+        if (fn != null && fn.length >= 10) {
+          final dt = DateTime.tryParse(fn.substring(0, 10));
+          if (dt != null) setState(() => _nacimiento = dt);
+        }
+        final sx = r['sexo'] as String?;
+        if (sx != null && ['F', 'M', 'O'].contains(sx)) setState(() => _sexo = sx);
+        final tel = (r['telefono'] as String? ?? '').trim();
+        if (tel.isNotEmpty) _c['telefono']!.text = tel;
+        final dir = (r['direccion'] as String? ?? '').trim();
+        if (dir.isNotEmpty) _c['direccion']!.text = dir;
+        final em = (r['email'] as String? ?? '').trim();
+        if (em.isNotEmpty && _c['email']!.text.trim().isEmpty) _c['email']!.text = em;
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _buscandoCedula = false);
+    }
+  }
 
   Future<void> _enviar() async {
     if (!_form.currentState!.validate()) return;
@@ -83,6 +119,7 @@ class _AccesoState extends State<Acceso> {
           'fecha_nacimiento': _nacimiento!.toIso8601String().substring(0, 10),
           'sexo': _sexo,
           'telefono': _c['telefono']!.text.trim(),
+          'direccion': _c['direccion']!.text.trim(),
           'email': email,
           'password': _c['password']!.text,
         });
@@ -167,10 +204,19 @@ class _AccesoState extends State<Acceso> {
                     if (reg) ...[
                       TextFormField(
                           controller: _c['cedula'],
-                          decoration: const InputDecoration(labelText: 'Cédula', counterText: ''),
+                          decoration: InputDecoration(
+                            labelText: 'Cédula',
+                            counterText: '',
+                            suffixIcon: _buscandoCedula
+                                ? const Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                                : null,
+                          ),
                           keyboardType: TextInputType.number,
                           inputFormatters: [_soloDigitos, LengthLimitingTextInputFormatter(10)],
                           maxLength: 10,
+                          onChanged: _alCambiarCedula,
                           validator: _cedula),
                       const SizedBox(height: 12),
                       Row(children: [
@@ -212,6 +258,7 @@ class _AccesoState extends State<Acceso> {
                         ),
                         const SizedBox(width: 12),
                         DropdownMenu<String>(
+                          key: ValueKey(_sexo),
                           width: 150,
                           initialSelection: _sexo,
                           label: const Text('Sexo'),
@@ -233,6 +280,12 @@ class _AccesoState extends State<Acceso> {
                           validator: (v) => (v ?? '').isEmpty || RegExp(r'^0\d{8,9}$').hasMatch(v!)
                               ? null
                               : 'Entre 9 y 10 dígitos, empezando con 0'),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                          controller: _c['direccion'],
+                          decoration: const InputDecoration(labelText: 'Dirección (opcional)', counterText: ''),
+                          inputFormatters: [sinEmojis, LengthLimitingTextInputFormatter(250)],
+                          maxLength: 250),
                       const SizedBox(height: 12),
                     ],
                     TextFormField(

@@ -58,9 +58,10 @@ def _coordenada(d: dict, campo: str, minimo: float, maximo: float):
 @bp.get("/laboratorios")
 def laboratorios():
     """Público: laboratorios activos. Los propios son las sucursales de la empresa (van primero)."""
+    # "Otro laboratorio (no está en la lista)" no se lista: se elige escribiendo el nombre (otro_nombre).
     if request.args.get("todos") == "1":
-        return jsonify(db.leer(SQL_LABS + " ORDER BY propio DESC, nombre"))
-    return jsonify(db.leer(SQL_LABS + " WHERE activo = ? ORDER BY propio DESC, nombre", True))
+        return jsonify(db.leer(SQL_LABS + " WHERE es_otro = ? ORDER BY propio DESC, nombre", False))
+    return jsonify(db.leer(SQL_LABS + " WHERE activo = ? AND es_otro = ? ORDER BY propio DESC, nombre", True, False))
 
 
 @bp.post("/laboratorios")
@@ -172,8 +173,8 @@ def activar_descuento(descuento_id: int):
 # ------------------------------ solicitud en otro laboratorio ------------------------------
 def _solicitud(solicitud_id: int) -> dict:
     s = db.leer_uno("""
-        SELECT s.solicitud_id, s.codigo, s.estado, s.tipo, s.paciente_id, s.laboratorio_id, l.nombre AS laboratorio,
-               l.propio
+        SELECT s.solicitud_id, s.codigo, s.estado, s.tipo, s.paciente_id, s.laboratorio_id,
+               CASE WHEN s.laboratorio_otro IS NOT NULL THEN CONCAT(s.laboratorio_otro, ' (no registrado)') ELSE l.nombre END AS laboratorio, l.propio
         FROM {e}.solicitud_examen s LEFT JOIN {e}.laboratorio l ON l.laboratorio_id = s.laboratorio_id
         WHERE s.solicitud_id = ?""", solicitud_id)
     if not s:
@@ -187,18 +188,31 @@ def _solicitud(solicitud_id: int) -> dict:
 @bp.put("/solicitudes/<int:solicitud_id>/laboratorio")
 @requiere("PACIENTE", "MEDICO", "LABORATORISTA", "ADMIN")
 def cambiar_laboratorio(solicitud_id: int):
+    """{laboratorio_id} de la lista, o {otro_nombre: "Laboratorio San Rafael, Riobamba"} si no está en ella."""
     _solicitud(solicitud_id)
-    db.ejecutar_sp("sp_cambiar_laboratorio", solicitud_id=solicitud_id, laboratorio_id=entero(cuerpo(), "laboratorio_id"),
+    d = cuerpo()
+    laboratorio_id, otro = elegir_laboratorio(d)
+    db.ejecutar_sp("sp_cambiar_laboratorio", solicitud_id=solicitud_id, laboratorio_id=laboratorio_id, otro_nombre=otro,
                    usuario_id=usuario_actual()["usuario_id"])
     db.ejecutar_sp("sp_aplicar_descuentos", solicitud_id=solicitud_id)
     return jsonify(_solicitud(solicitud_id))
 
 
+def elegir_laboratorio(d: dict) -> tuple[int, str | None]:
+    """laboratorio_id de la lista o, con otro_nombre, el laboratorio genérico "Otro" y ese nombre."""
+    otro = texto(d, "otro_nombre", False, 200)
+    if otro:
+        if len(otro) < 3:
+            raise ApiError("Escriba el nombre del laboratorio (y la ciudad).", 422, "CAMPO_REQUERIDO")
+        generico = db.leer_uno("SELECT laboratorio_id FROM {e}.laboratorio WHERE es_otro = ?", True, contingencia=False)
+        if not generico:
+            raise ApiError("La opción de otro laboratorio no está configurada.", 503, "NO_CONFIGURADO")
+        return generico["laboratorio_id"], otro
+    return entero(d, "laboratorio_id"), None
+
+
 def _normalizar(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
-
-
-_NUMERO = r"(-?\d+(?:[.,]\d+)?)"
 
 
 def _base(p: dict) -> dict:
@@ -206,29 +220,124 @@ def _base(p: dict) -> dict:
     return {"detalle_id": p["detalle_id"], "parametro_id": p["parametro_id"], "parametro": p["parametro"]}
 
 
-def leer_valores(texto_pdf: str, parametros: list[dict]) -> list[dict]:
-    """Función pura: busca cada parámetro en el texto del PDF y toma el primer valor que le sigue.
+_NUMERO = r"(-?\d+(?:[.,]\d+)*)"
 
-    Sirve para informes en línea ("Glucosa 130 mg/dL 70 - 100") y en tabla, donde cada celda
-    sale en su propia línea ("Glucosa", "130", "mg/dL"...): se mira una ventana corta después
-    del nombre. Si el parámetro es cualitativo, se toma la palabra (Negativo, Positivo...).
+# Otros nombres con que los laboratorios escriben cada parámetro (sin tildes y en minúsculas).
+ALIAS = {
+    "hemoglobina": ["hemoglobina", "hgb", "hb"],
+    "hematocrito": ["hematocrito", "hct", "hto"],
+    "leucocitos": ["leucocitos", "globulos blancos", "wbc"],
+    "plaquetas": ["plaquetas", "plt"],
+    "glucosa": ["glucosa", "glicemia", "glucemia", "glu"],
+    "colesterol total": ["colesterol total", "colesterol", "chol"],
+    "hdl": ["colesterol hdl", "hdl"],
+    "ldl": ["colesterol ldl", "ldl"],
+    "trigliceridos": ["trigliceridos", "tg"],
+    "creatinina": ["creatinina", "crea"],
+    "urea": ["urea"],
+    "tsh": ["tsh", "tirotropina"],
+    "pcr": ["proteina c reactiva", "pcr"],
+    "proteinas": ["proteinas"],
+    "densidad": ["densidad", "gravedad especifica"],
+}
+# Palabras que, junto al nombre, indican OTRO parámetro: "Hemoglobina corpuscular media",
+# "Concentración de hemoglobina", "Colesterol HDL"...
+_OTRO_DESPUES = {"corpuscular", "media", "glicosilada", "glicada", "hdl", "ldl", "vldl", "no", "c"}
+_OTRO_ANTES = {"concentracion", "corpuscular", "distribucion", "volumen", "ancho", "media"}
+# Conversión a la unidad del catálogo cuando el laboratorio usa otra.
+_MMOL_A_MGDL = {"glucosa": 18.016, "colesterol total": 38.67, "hdl": 38.67, "ldl": 38.67, "trigliceridos": 88.57,
+                "urea": 6.006}
+
+
+def _limpiar(segmento: str) -> str:
+    """Quita lo que no es el resultado: fechas, paréntesis, rangos de referencia, unidades con números."""
+    s = re.sub(r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{2,4}", " ", segmento)
+    s = re.sub(r"\([^)]*\)", " ", s)
+    s = re.sub(r"[<>≤≥]\s*=?\s*" + _NUMERO, " ", s)
+    s = re.sub(_NUMERO + r"\s*(?:-|–|a|hasta)\s*" + _NUMERO, " ", s)
+    s = re.sub(r"x?\s*10\s*\^?\s*\d+\s*/\s*[a-zµ]+", " ", s)       # x10^3/uL
+    s = re.sub(r"mm3|mm\^3|m2", " mmc ", s)
+    return s
+
+
+def _a_numero(texto: str, unidad_texto: str, p: dict, clave: str) -> float | None:
+    unidad = unidad_texto.strip()
+    # Miles con punto, como se escriben en Ecuador: "7.500 /mm3", "245.000".
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", texto) and (unidad.startswith("/") or "mmc" in unidad):
+        valor = float(texto.replace(".", ""))
+    else:
+        valor = float(texto.replace(",", "."))
+    esperada = _normalizar(p.get("unidad") or "")
+    if "mmc" in unidad[:8] or unidad.startswith("/ul") or unidad.startswith("cel"):
+        # Recuento por mm3 (= por uL) y el catálogo lo pide en miles (x10^3/uL).
+        return round(valor / 1000, 2) if "10^3" in esperada and valor >= 1000 else valor
+    if unidad.startswith("mmol") and "mg" in esperada:
+        factor = _MMOL_A_MGDL.get(clave)
+        return round(valor * factor, 1) if factor else None
+    if unidad.startswith("umol") and "mg" in esperada and clave == "creatinina":
+        return round(valor / 88.42, 2)
+    return valor
+
+
+def _coincidencias(linea: str, nombres: list[str]):
+    for n in sorted(nombres, key=len, reverse=True):
+        for m in re.finditer(r"(?<![a-z0-9])" + re.escape(n) + r"(?![a-z0-9])", linea):
+            despues = linea[m.end():].split()
+            antes = linea[:m.start()].split()
+            if despues and despues[0].strip(":.") in _OTRO_DESPUES and n not in ("colesterol hdl", "colesterol ldl"):
+                continue
+            if any(w.strip(":.") in _OTRO_ANTES for w in antes[-3:]):
+                continue
+            yield m
+
+
+def leer_valores(texto_pdf: str, parametros: list[dict]) -> list[dict]:
+    """Función pura: propone el valor de cada parámetro a partir del texto del PDF.
+
+    Busca el nombre (o un alias: HGB, GLU, TG...) y toma el resultado en esa misma línea o, si el informe
+    es una tabla (cada celda en su línea), en las líneas siguientes hasta el próximo parámetro. Descarta
+    los rangos de referencia, las fechas y lo que está entre paréntesis; no confunde "Hemoglobina
+    corpuscular media" con "Hemoglobina"; convierte mmol/L a mg/dL y los recuentos por mm3 a miles.
+    Los parámetros de texto (Color, Proteínas) toman la palabra que sigue. El laboratorista revisa
+    la propuesta antes de registrarla.
     """
-    plano = re.sub(r"[ 	]+", " ", _normalizar(texto_pdf))
+    lineas = [re.sub(r"[ \t]+", " ", l).strip() for l in _normalizar(texto_pdf).splitlines()]
+    lineas = [l for l in lineas if l]
+    todos = {a for p in parametros for a in ALIAS.get(_normalizar(p["parametro"]), [_normalizar(p["parametro"])])}
     propuesta = []
     for p in parametros:
-        nombre = _normalizar(p["parametro"])
-        for m in re.finditer(r"(?<![a-z])" + re.escape(nombre) + r"(?![a-z])", plano):
-            ventana = plano[m.end():m.end() + 60]
-            if p["valor_ref_texto"] and p["valor_ref_min"] is None:
-                palabra = re.search(r"(no reactivo|positivo|negativo|reactivo|normal|anormal|presente|ausente)", ventana)
-                if palabra:
-                    propuesta.append({**_base(p), "texto": palabra.group(1).capitalize()})
+        clave = _normalizar(p["parametro"])
+        nombres = ALIAS.get(clave, [clave])
+        cualitativo = bool(p["valor_ref_texto"]) and p["valor_ref_min"] is None
+        hallado = None
+        for i, linea in enumerate(lineas):
+            for m in _coincidencias(linea, nombres):
+                # Lo que sigue al nombre en la línea y, en tablas, las líneas siguientes hasta otro parámetro.
+                partes = [linea[m.end():]]
+                for sig in lineas[i + 1:i + 5]:
+                    if any(re.search(r"(?<![a-z0-9])" + re.escape(a) + r"(?![a-z0-9])", sig) for a in todos):
+                        break
+                    partes.append(sig)
+                for parte in partes:
+                    if cualitativo:
+                        palabra = re.search(r"(no reactivo|[a-z]{3,})", parte.strip(" :"))
+                        if palabra and palabra.group(1) not in ("resultado", "valor", "unidad", "referencia"):
+                            hallado = {**_base(p), "texto": palabra.group(1).capitalize()}
+                            break
+                        continue
+                    limpio = _limpiar(parte)
+                    numero = re.search(_NUMERO, limpio)
+                    if numero:
+                        valor = _a_numero(numero.group(1), limpio[numero.end():numero.end() + 15], p, clave)
+                        if valor is not None:
+                            hallado = {**_base(p), "valor": valor}
+                        break
+                if hallado or not cualitativo:
                     break
-                continue
-            numero = re.search(_NUMERO, ventana)
-            if numero:
-                propuesta.append({**_base(p), "valor": float(numero.group(1).replace(",", "."))})
+            if hallado:
                 break
+        if hallado:
+            propuesta.append(hallado)
     return propuesta
 
 

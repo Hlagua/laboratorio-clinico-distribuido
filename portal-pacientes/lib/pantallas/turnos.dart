@@ -388,6 +388,7 @@ final titularValido = RegExp(r'^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+( [A-Za-zÁ
 
 Future<String?> pedirTitular(BuildContext context) {
   final ctrl = TextEditingController(text: sesion.nombre);
+  final ctrlCedula = TextEditingController();
   final clave = GlobalKey<FormState>();
   return showDialog<String>(
     context: context,
@@ -398,8 +399,31 @@ Future<String?> pedirTitular(BuildContext context) {
         child: Form(
           key: clave,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Escriba el nombre como aparece en la tarjeta. Luego pasará a la página segura de Stripe '
-                'para ingresar los datos de la tarjeta.'),
+            const Text('Escriba el nombre como aparece en la tarjeta (o la cédula del titular para llenarlo automáticamente). '
+                'Luego pasará a la página segura de Stripe.'),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: ctrlCedula,
+              maxLength: 10,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+              decoration: const InputDecoration(
+                labelText: 'Cédula del titular (opcional)',
+                helperText: 'Al escribir 10 dígitos se llena el nombre automáticamente',
+                counterText: '',
+              ),
+              onChanged: (v) async {
+                final ci = v.trim();
+                if (!RegExp(r'^\d{10}$').hasMatch(ci)) return;
+                try {
+                  final r = await api.get('/api/auth/cedula/$ci') as Map<String, dynamic>;
+                  if (r['encontrado'] == true && ctrlCedula.text.trim() == ci) {
+                    final nc = (r['nombre_completo'] as String? ?? '').replaceAll(RegExp(r'[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]'), '').trim();
+                    if (nc.isNotEmpty) ctrl.text = nc;
+                  }
+                } catch (_) {}
+              },
+            ),
             const SizedBox(height: 12),
             TextFormField(
               controller: ctrl,

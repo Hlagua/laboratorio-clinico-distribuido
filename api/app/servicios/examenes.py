@@ -16,7 +16,8 @@ log = logging.getLogger("api")
 
 SQL_SOLICITUDES = """
 SELECT s.solicitud_id, s.codigo, s.estado, s.total, s.observaciones, s.created_at, s.cita_id, s.tipo, s.consulta_cita_id,
-       s.laboratorio_id, lb.nombre AS laboratorio, lb.propio AS laboratorio_propio,
+       s.laboratorio_id, CASE WHEN s.laboratorio_otro IS NOT NULL THEN CONCAT(s.laboratorio_otro, ' (no registrado)') ELSE lb.nombre END AS laboratorio,
+       lb.propio AS laboratorio_propio, s.laboratorio_otro,
        lb.direccion AS laboratorio_direccion, lb.latitud, lb.longitud,
        ct.estado AS cita_estado, fc.fecha AS cita_fecha, fc.hora_inicio AS cita_hora,
        (SELECT COUNT(*) FROM {e}.solicitud_detalle sd WHERE sd.solicitud_id = s.solicitud_id
@@ -116,7 +117,12 @@ def crear_solicitud():
     if rol == "LABORATORISTA" and not laboratorio_id:
         from .citas import sucursal_del_laboratorista
         laboratorio_id = sucursal_del_laboratorista()     # la registra en su sucursal
-    if laboratorio_id and not franja_id:
+    if d.get("otro_nombre") and not franja_id:
+        from .laboratorios import elegir_laboratorio
+        laboratorio_id, otro = elegir_laboratorio(d)
+        db.ejecutar_sp("sp_cambiar_laboratorio", solicitud_id=solicitud_id, laboratorio_id=laboratorio_id, otro_nombre=otro,
+                       usuario_id=usuario_actual()["usuario_id"])
+    elif laboratorio_id and not franja_id:
         db.ejecutar_sp("sp_cambiar_laboratorio", solicitud_id=solicitud_id, laboratorio_id=laboratorio_id,
                        usuario_id=usuario_actual()["usuario_id"])
     db.ejecutar_sp("sp_aplicar_descuentos", solicitud_id=solicitud_id)

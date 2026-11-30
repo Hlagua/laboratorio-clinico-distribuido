@@ -74,7 +74,8 @@ interface Captura { parametro: Parametro; valor: string }
               <label class="check"><input type="checkbox" [(ngModel)]="consumidorFinal" /> Consumidor final (sin datos)</label>
               @if (!consumidorFinal) {
                 <div class="fila">
-                  <div class="campo"><label for="fi">Cédula o RUC</label><input id="fi" [(ngModel)]="fact.identificacion" maxlength="13" /></div>
+                  <div class="campo"><label for="fi">Cédula o RUC @if (buscandoFactura()) { <small class="muted">(buscando…)</small> }</label>
+                    <input id="fi" [(ngModel)]="fact.identificacion" (ngModelChange)="alCambiarIdentificacion($event)" maxlength="13" /></div>
                   <div class="campo"><label for="fn">Nombre o razón social</label><input id="fn" maxlength="200" [(ngModel)]="fact.nombre" /></div>
                 </div>
                 <div class="fila">
@@ -218,9 +219,28 @@ export class SolicitudDetalle implements OnInit, OnDestroy {
   protected readonly volver = signal(this.destinoVolver());
   /** Cobro en ventanilla: URL de Stripe Checkout y su QR mientras se espera la confirmación. */
   protected readonly cobro = signal<{ pago_id: number; checkout_url: string; qr: string; monto: number } | null>(null);
+  protected readonly buscandoFactura = signal(false);
   protected consumidorFinal = false;
   protected fact = { identificacion: '', nombre: '', direccion: '', email: '' };
   private espera?: ReturnType<typeof setInterval>;
+
+  async alCambiarIdentificacion(valor: string) {
+    const ident = (valor ?? '').trim();
+    if (!/^\d{10}(\d{3})?$/.test(ident)) return;
+    this.buscandoFactura.set(true);
+    try {
+      const r = await this.api.get<{
+        encontrado: boolean; nombre_completo?: string; direccion?: string; email?: string;
+      }>(`/api/auth/cedula/${ident}`);
+      if (this.fact.identificacion !== ident || !r.encontrado) return;
+      if (r.nombre_completo) this.fact.nombre = r.nombre_completo;
+      if (r.direccion) this.fact.direccion = r.direccion;
+      if (r.email && !this.fact.email) this.fact.email = r.email;
+    } catch {
+    } finally {
+      this.buscandoFactura.set(false);
+    }
+  }
 
   ngOnDestroy() {
     clearInterval(this.espera);

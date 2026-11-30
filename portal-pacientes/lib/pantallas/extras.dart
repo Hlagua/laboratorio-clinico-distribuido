@@ -173,18 +173,60 @@ class _OtroLaboratorioState extends State<OtroLaboratorio> {
               onPressed: () => Navigator.pop(ctx, l),
               child: ListTile(title: Text(l['nombre'] as String), subtitle: Text('${l['direccion'] ?? ''} ${l['telefono'] ?? ''}')),
             ),
-          if (labs.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No hay otros laboratorios registrados.')),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, {'otro': true}),
+            child: const ListTile(
+              leading: Icon(Icons.add_business),
+              title: Text('Otro laboratorio (no está en la lista)'),
+              subtitle: Text('Escriba su nombre y la ciudad'),
+            ),
+          ),
         ],
       ),
     );
-    if (lab == null) return;
+    if (lab == null || !mounted) return;
+    Map<String, dynamic> cuerpo = {'laboratorio_id': lab['laboratorio_id']};
+    String nombre = '${lab['nombre']}';
+    if (lab['otro'] == true) {
+      final escrito = await _pedirNombreLaboratorio();
+      if (escrito == null) return;
+      cuerpo = {'otro_nombre': escrito};
+      nombre = escrito;
+    }
     try {
-      await api.put('/api/solicitudes/${widget.s['solicitud_id']}/laboratorio', {'laboratorio_id': lab['laboratorio_id']});
-      if (mounted) mostrarMensaje(context, 'Listo: se hará los exámenes en ${lab['nombre']}. Cuando tenga los resultados, súbalos en PDF.');
+      await api.put('/api/solicitudes/${widget.s['solicitud_id']}/laboratorio', cuerpo);
+      if (mounted) mostrarMensaje(context, 'Listo: se hará los exámenes en $nombre. Cuando tenga los resultados, súbalos en PDF.');
       widget.alCambiar();
     } catch (e) {
       if (mounted) mostrarMensaje(context, '$e', error: true);
     }
+  }
+
+  Future<String?> _pedirNombreLaboratorio() {
+    final ctrl = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, actualizar) => AlertDialog(
+          title: const Text('¿En qué laboratorio?'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            maxLength: 200,
+            inputFormatters: [sinEmojis],
+            decoration: const InputDecoration(labelText: 'Nombre del laboratorio y ciudad', hintText: 'Ej.: Laboratorio San Rafael, Riobamba'),
+            onChanged: (_) => actualizar(() {}),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: ctrl.text.trim().length < 3 ? null : () => Navigator.pop(ctx, ctrl.text.trim()),
+              child: const Text('Aceptar'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _subir() async {

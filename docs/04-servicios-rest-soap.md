@@ -51,6 +51,7 @@ La columna **C** marca los endpoints que funcionan en contingencia (lectura desd
 ### Autenticación
 | Método | Ruta | Rol | C | Descripción |
 |---|---|---|---|---|
+| GET | `/api/auth/cedula/{identificacion}` | público | ✔ | Autocompletado por cédula (10 dígitos) o RUC (13 dígitos): busca primero en `persona` y luego en el catastro público del SRI (`<cedula>001` o RUC) |
 | POST | `/api/auth/registro` | público | | Registro de paciente. Valida la cédula ecuatoriana y la contraseña (≥ 8 caracteres, letras y números). |
 | POST | `/api/auth/login` | público | ✔ | `{email, password}` → `{token, usuario{roles, paciente_id, medico_id, …}}` |
 | GET | `/api/auth/me` | autenticado | ✔ | Perfil, roles y permisos efectivos |

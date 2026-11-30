@@ -77,7 +77,8 @@ import { Pagina, paginaVacia, Paginador, POR_PAGINA } from '../core/paginador';
     <form class="card" (ngSubmit)="crear()">
       <h2>Crear usuario</h2>
       <div class="fila">
-        <div class="campo"><label>Cédula</label><input name="ce" soloNumeros [(ngModel)]="n.cedula" maxlength="10" required /></div>
+        <div class="campo"><label>Cédula @if (buscandoCedula()) { <small class="muted">(buscando…)</small> }</label>
+          <input name="ce" soloNumeros [(ngModel)]="n.cedula" (ngModelChange)="alCambiarCedula($event)" maxlength="10" required /></div>
         <div class="campo"><label>Nombres</label><input name="no" soloLetras [(ngModel)]="n.nombres" required /></div>
         <div class="campo"><label>Apellidos</label><input name="ap" soloLetras [(ngModel)]="n.apellidos" required /></div>
       </div>
@@ -117,7 +118,30 @@ export class Usuarios implements OnInit {
   protected rolNuevo: Record<number, string> = {};
   protected registro: Record<number, string> = {};
   protected area: Record<number, string> = {};
+  protected readonly buscandoCedula = signal(false);
   protected n = this.vacio();
+
+  async alCambiarCedula(valor: string) {
+    const ci = (valor ?? '').trim();
+    if (!/^\d{10}$/.test(ci)) return;
+    this.buscandoCedula.set(true);
+    try {
+      const r = await this.api.get<{
+        encontrado: boolean; nombres?: string; apellidos?: string; fecha_nacimiento?: string;
+        sexo?: string; telefono?: string; email?: string;
+      }>(`/api/auth/cedula/${ci}`);
+      if (this.n.cedula !== ci || !r.encontrado) return;
+      if (r.nombres) this.n.nombres = r.nombres;
+      if (r.apellidos) this.n.apellidos = r.apellidos;
+      if (r.fecha_nacimiento) this.n.fecha_nacimiento = r.fecha_nacimiento.slice(0, 10);
+      if (r.sexo && ['F', 'M', 'O'].includes(r.sexo)) this.n.sexo = r.sexo;
+      if (r.telefono && !this.n.telefono) this.n.telefono = r.telefono;
+      if (r.email && !this.n.email) this.n.email = r.email;
+    } catch {
+    } finally {
+      this.buscandoCedula.set(false);
+    }
+  }
 
   /** El laboratorista trabaja en una sucursal: ahí ve su agenda del día y registra a quien llega. */
   async asignarSucursal(u: UsuarioAdmin, laboratorioId: number) {

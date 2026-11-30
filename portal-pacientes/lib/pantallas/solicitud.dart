@@ -562,6 +562,15 @@ class DondeYCuando extends StatefulWidget {
 class _DondeYCuandoState extends State<DondeYCuando> {
   Map<String, dynamic>? _lab;
   Map<String, dynamic>? _franja;
+  // Laboratorio que no está en la lista: el paciente escribe el nombre y la ciudad.
+  bool _otro = false;
+  final _otroNombre = TextEditingController();
+
+  @override
+  void dispose() {
+    _otroNombre.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -578,9 +587,44 @@ class _DondeYCuandoState extends State<DondeYCuando> {
             alElegir: (l) => setState(() {
               _lab = l;
               _franja = null;
+              _otro = false;
             }),
           ),
-          if (_lab != null && propio) ...[
+          if (widget.conExternos)
+            Card(
+              color: _otro ? verde.withValues(alpha: .1) : null,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12), side: BorderSide(color: _otro ? verde : Colors.grey.shade300)),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(children: [
+                  ListTile(
+                    onTap: () => setState(() {
+                      _otro = true;
+                      _franja = null;
+                    }),
+                    leading: const Icon(Icons.add_business, color: Colors.grey),
+                    title: const Text('Otro laboratorio (no está en la lista)'),
+                    subtitle: const Text('Allá se paga; luego sube el PDF de sus resultados para que le lleguen a su médico.'),
+                    trailing: _otro ? const Icon(Icons.check_circle, color: verde) : null,
+                  ),
+                  if (_otro)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: TextField(
+                        controller: _otroNombre,
+                        autofocus: true,
+                        maxLength: 200,
+                        inputFormatters: [sinEmojis],
+                        decoration: const InputDecoration(
+                            labelText: 'Nombre del laboratorio y ciudad', hintText: 'Ej.: Laboratorio San Rafael, Riobamba'),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          if (_lab != null && propio && !_otro) ...[
             const SizedBox(height: 16),
             const Text('2. Elija la fecha y la hora', style: TextStyle(fontWeight: FontWeight.bold)),
             const Text('Muchos exámenes requieren ayuno: le recomendamos los primeros horarios.',
@@ -594,7 +638,15 @@ class _DondeYCuandoState extends State<DondeYCuando> {
             ),
           ],
           const SizedBox(height: 20),
-          if (_lab != null && !propio)
+          if (_otro)
+            FilledButton.icon(
+              icon: const Icon(Icons.add_business),
+              label: const Padding(padding: EdgeInsets.all(10), child: Text('Hacerme los exámenes en ese laboratorio')),
+              onPressed: _otroNombre.text.trim().length < 3
+                  ? null
+                  : () => Navigator.pop(context, {'otro_nombre': _otroNombre.text.trim()}),
+            )
+          else if (_lab != null && !propio)
             FilledButton.icon(
               icon: const Icon(Icons.apartment),
               label: Padding(padding: const EdgeInsets.all(10), child: Text('Hacerme los exámenes en ${_lab!['nombre']}')),
