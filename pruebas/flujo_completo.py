@@ -59,7 +59,7 @@ sufijo = random.randint(1000, 9999)
 email = f"henrylagua1+paciente{sufijo}@gmail.com"
 cedula = cedula_valida()
 clave = f"Prueba{sufijo}x"
-pedir("POST", "/api/auth/registro", json={"cedula": cedula, "nombres": "Paciente", "apellidos": f"Flujo Completo {sufijo}",
+pedir("POST", "/api/auth/registro", json={"cedula": cedula, "nombres": "Paciente", "apellidos": "Flujo Completo " + "".join(chr(97 + int(d)) for d in str(sufijo)).title(),  # solo letras (validación del 19-11)
                                           "fecha_nacimiento": "1998-07-15", "sexo": "F", "email": email, "password": clave})
 t_pac = login(email, clave)
 paso("paciente registrado e inicia sesión", cedula=cedula, email=email)

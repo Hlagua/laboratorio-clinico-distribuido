@@ -74,8 +74,11 @@ ok(s["tipo"] == "CONSULTA" and s["iva"] > 0 and s["examenes"][0]["examen"] == "C
 pago = pagar(pac, cons["solicitud_id"])
 c = next(x for x in pedir("GET", "/api/citas/mias", pac, "PACIENTE").json() if x["cita_id"] == cons["cita_id"])
 ok(pago["estado"] == "APROBADO" and c["estado"] == "CONFIRMADA", "7. al pagar, la consulta queda confirmada")
-r = pedir("DELETE", f"/api/citas/{cons['cita_id']}", pac, "PACIENTE")
-ok(r.status_code == 409, "8. el paciente no puede cancelar una cita ya pagada (409)", r.json().get("error", ""))
+# Revisión del 20-11 (D61): una cita pagada se cancela con 24 h de anticipación devolviendo el 80 %;
+# con menos, solo se reagenda. Aquí solo se consulta la política, sin cancelar.
+r = pedir("GET", f"/api/citas/{cons['cita_id']}/cancelacion", pac, "PACIENTE").json()
+ok((r["puede"] and r.get("porcentaje") == 80) or (not r["puede"] and "reagendar" in r["motivo"]),
+   "8. cancelar una cita pagada: 80 % con 24 h de anticipación; si no, solo reagendar", str(r))
 
 # --- El médico atiende ---
 ag = pedir("GET", "/api/citas/agenda", med, "MEDICO", params={"fecha": cons["fecha"]}).json()
@@ -94,8 +97,8 @@ posteriores = [f for f in requests.get(D + "/api/citas/franjas", params={"medico
 r = pedir("POST", "/api/citas/control", med, "MEDICO", json={"paciente_id": cons["paciente_id"],
                                                               "franja_id": posteriores[0]["franja_id"], "motivo": "Control con glucosa"})
 control = r.json()
-ok(r.status_code == 201 and control["origen"] == "MEDICO" and control["estado"] == "CONFIRMADA" and control["solicitud_id"] is None,
-   "13. el médico agenda la cita de control: confirmada y sin cobro (incluida en la consulta)",
+ok(r.status_code == 201 and control["origen"] == "MEDICO" and control["estado"] == "PENDIENTE_PAGO" and control["solicitud_id"],
+   "13. el médico agenda la cita de control y se cobra (D62, revisión del 20-11)",
    f"{control['fecha']} {control['hora_inicio']}")
 otro = next((f for f in requests.get(D + "/api/citas/franjas", params={"dias": 14}, timeout=60).json()), None)
 r = pedir("POST", "/api/citas/control", med, "MEDICO", json={"paciente_id": cons["paciente_id"], "franja_id": otro["franja_id"]})
@@ -106,7 +109,7 @@ ok(r.status_code == 200 and r.json()["estado"] == "ATENDIDA" and cs["estado"] ==
    "15. el médico finaliza la consulta: cita ATENDIDA y cobro COMPLETADO")
 
 r = pedir("DELETE", f"/api/citas/{control['cita_id']}", pac, "PACIENTE")
-ok(r.status_code == 200, "13b. el paciente sí puede cancelar el control (no tiene cobro)")
+ok(r.status_code == 200, "13b. el paciente puede cancelar el control que aún no paga")
 
 # --- El paciente paga los exámenes; el laboratorio los procesa; el médico recibe los resultados ---
 ok(pedir("GET", "/api/solicitudes", lab, "LABORATORISTA", params={"codigo": cons["solicitud_codigo"]}).json() == [],
