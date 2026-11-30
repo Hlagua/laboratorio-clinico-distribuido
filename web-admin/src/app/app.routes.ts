@@ -1,7 +1,13 @@
+import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
 import { autenticado, conRol } from './core/guards';
 
+/** Pantalla vacía de paso: permite volver a abrir la pantalla actual sin recargar el navegador. */
+@Component({ template: '' })
+class Recargando {}
+
 export const routes: Routes = [
+  { path: 'recargando', component: Recargando },
   { path: 'login', loadComponent: () => import('./paginas/login').then((m) => m.Login) },
   { path: 'inicio', canActivate: [autenticado], loadComponent: () => import('./paginas/inicio').then((m) => m.Inicio) },
   { path: 'agenda', canActivate: [conRol('LABORATORISTA', 'MEDICO', 'ADMIN')], loadComponent: () => import('./paginas/agenda').then((m) => m.Agenda) },

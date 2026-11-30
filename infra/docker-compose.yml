@@ -21,6 +21,7 @@ services:
     hostname: ${API_A}
     environment:
       INSTANCIA: ${API_A}
+      VM: ${VM_NOMBRE}
       NOTIFICADOR_ACTIVO: "true"       # una instancia por VM envía correos (son seguras en paralelo)
 
   api_b:
@@ -29,6 +30,7 @@ services:
     hostname: ${API_B}
     environment:
       INSTANCIA: ${API_B}
+      VM: ${VM_NOMBRE}
       NOTIFICADOR_ACTIVO: "false"
 
   sincronizador:

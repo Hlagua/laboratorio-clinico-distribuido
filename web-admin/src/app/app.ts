@@ -4,6 +4,7 @@ import { filter } from 'rxjs';
 import { EstadoSistema } from './core/api';
 import { AuthService, NOMBRE_ROL, Rol } from './core/auth';
 import { Campana } from './core/campana';
+import { Mantenimiento } from './core/mantenimiento';
 
 interface Enlace { ruta: string; texto: string; roles: Rol[] }
 interface Grupo { titulo: string; enlaces: Enlace[] }
@@ -54,7 +55,7 @@ const MENU: Grupo[] = [
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Campana],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Campana, Mantenimiento],
   template: `
     @if (auth.autenticado()) {
       <div class="marco" [class]="'marco rol-' + auth.rolActivo()">
@@ -134,6 +135,7 @@ const MENU: Grupo[] = [
     } @else {
       <router-outlet />
     }
+    <app-mantenimiento />
   `,
   styles: `
     .marco { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }

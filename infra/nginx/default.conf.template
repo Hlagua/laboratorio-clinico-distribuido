@@ -52,7 +52,10 @@ server {
 
 server {
     listen 443 ssl;
-    http2 on;
+    # HTTP/1.1 a propósito: así Nginx puede cerrar la conexión del navegador cuando
+    # esta VM no tiene APIs (ver @sin_apis). Con HTTP/2 el navegador se quedaría
+    # pegado a esta VM, porque el balanceador no mueve conexiones ya abiertas.
+    http2 off;
     server_name ${DOMINIO};
 
     ssl_certificate     /etc/letsencrypt/live/${DOMINIO}/fullchain.pem;
@@ -74,22 +77,42 @@ server {
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_connect_timeout 3s;
+    proxy_connect_timeout 2s;      # las APIs están en la misma VM: si no conectan en 2 s, no están
     proxy_read_timeout 60s;
     proxy_next_upstream error timeout http_502;
+
+    # Ninguna API de esta VM responde: JSON claro (503) en vez de la página HTML del 502.
+    # Sin proxy_intercept_errors solo aplica a errores del propio Nginx; un 503 que
+    # responde la API (MODO_CONTINGENCIA) llega intacto. Los front-ends muestran
+    # su pantalla de mantenimiento con SERVICIO_NO_DISPONIBLE.
+    location @sin_apis {
+        default_type application/json;
+        charset utf-8;
+        # Cierra la conexión: la siguiente petición del navegador abre otra y el
+        # balanceador la envía a la VM sana (a esta ya la sacó la sonda).
+        keepalive_timeout 0;
+        return 503 '{"error":"El sistema está en mantenimiento. Intente de nuevo en unos minutos.","codigo":"SERVICIO_NO_DISPONIBLE"}';
+    }
 
     location = /api/auth/login {
         limit_req zone=login burst=5 nodelay;
         proxy_pass http://apis;
+        error_page 502 504 = @sin_apis;
     }
-    location /api/ { proxy_pass http://apis; }
-    location /soap { proxy_pass http://apis; }
-    location = /health { proxy_pass http://apis; }
+    location /api/ { proxy_pass http://apis; error_page 502 504 = @sin_apis; }
+    location /soap { proxy_pass http://apis; error_page 502 504 = @sin_apis; }
+    # Los front-ends consultan /health por HTTPS para saber si el sistema responde.
+    # La sonda del balanceador usa el puerto 8080 (bloque de arriba): sigue viendo 502.
+    location = /health { proxy_pass http://apis; error_page 502 504 = @sin_apis; }
+
+    # Página estática por si Nginx no puede entregar un front-end (está en el build del portal).
+    location = /mantenimiento.html { root /usr/share/nginx/html/portal; add_header Cache-Control "no-cache"; }
 
     # Sistema transaccional (Angular)
     location /admin/ {
         alias /usr/share/nginx/html/admin/;
         try_files $uri $uri/ /admin/index.html;
+        error_page 500 502 503 504 /mantenimiento.html;
         # index.html siempre fresco: así cada carga apunta a los archivos de la versión desplegada.
         location = /admin/index.html { alias /usr/share/nginx/html/admin/index.html; add_header Cache-Control "no-cache"; }
         # Un .js/.css que ya no existe responde 404 (antes devolvía index.html y el navegador se trababa).
@@ -100,6 +123,7 @@ server {
     location / {
         root /usr/share/nginx/html/portal;
         try_files $uri $uri/ /index.html;
+        error_page 500 502 503 504 /mantenimiento.html;
         # Flutter no pone huella en el nombre de sus archivos (main.dart.js, fuentes de íconos):
         # el navegador debe revalidar en cada carga (304 si no cambió) o mostraría la versión anterior.
         add_header Cache-Control "no-cache";

@@ -10,7 +10,7 @@ from flask import Flask, g, jsonify, request
 from flask.json.provider import DefaultJSONProvider
 from werkzeug.exceptions import HTTPException
 
-from . import config, db
+from . import config, db, monitor
 from .errores import ApiError
 
 
@@ -53,6 +53,8 @@ def create_app() -> Flask:
     @app.after_request
     def _cabeceras(resp):
         resp.headers["X-Instancia"] = config.INSTANCIA
+        if config.VM:
+            resp.headers["X-VM-API"] = config.VM
         if g.get("origen_datos"):
             resp.headers["X-Origen-Datos"] = g.origen_datos
         if request.path != "/health":
@@ -88,26 +90,13 @@ def create_app() -> Flask:
     @app.get("/health")
     def health():
         """Sonda del balanceador: responde 200 mientras la API esté viva,
-        aunque Azure SQL esté caído (en ese caso atiende en contingencia)."""
-        return jsonify(estado="ok", instancia=config.INSTANCIA,
-                       modo="normal" if db.azure_disponible() else "contingencia")
+        aunque alguna base esté caída (Azure SQL caída = contingencia).
+        Muestra la VM y el estado de Azure SQL, Supabase y MongoDB."""
+        return jsonify(estado="ok", **monitor.estado())
 
     @app.get("/api/estado")
     def estado():
-        azure = supabase = False
-        try:
-            db.leer("SELECT 1 AS ok", contingencia=False)
-            azure = True
-        except ApiError:
-            pass
-        try:
-            with db._supabase().cursor() as cur:
-                cur.execute("SELECT 1")
-            supabase = True
-        except ApiError:
-            pass
-        return jsonify(instancia=config.INSTANCIA, azure_sql=azure, supabase=supabase,
-                       modo="normal" if db.azure_disponible() else "contingencia")
+        return jsonify(monitor.estado())
 
     if config.NOTIFICADOR_ACTIVO:
         notificaciones.iniciar_notificador(app)

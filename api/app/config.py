@@ -12,6 +12,7 @@ def _bool(nombre: str, defecto: bool = False) -> bool:
 
 
 INSTANCIA = os.getenv("INSTANCIA", socket.gethostname())
+VM = os.getenv("VM", "")   # vm1 / vm2 (docker-compose); se muestra en /health
 
 # Bases de datos
 AZURE_SQL_CONN = os.getenv("AZURE_SQL_CONN", "")

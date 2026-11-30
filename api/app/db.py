@@ -146,6 +146,41 @@ def _descartar_azure():
         _PoolAzure._cerrar(cn)
 
 
+def ping_azure() -> bool:
+    """Monitor de /health: ¿responde Azure SQL? Prueba aunque el circuito esté
+    abierto; si responde, lo cierra al instante (sale antes de contingencia) y,
+    si no hay conexión, lo abre (las peticiones pasan a Supabase sin esperar)."""
+    cn = None
+    if azure_disponible():
+        try:
+            cn = _pool.obtener()
+            cn.timeout = 5
+            cn.execute("SELECT 1").fetchval()
+            cn.timeout = config.CB_TIMEOUT_CONSULTA
+        except (pyodbc.Error, ModoContingencia):
+            if cn is not None:
+                _PoolAzure._cerrar(cn)
+            cn = None              # la del pool pudo estar vieja: se prueba una nueva
+    if cn is None:
+        try:
+            # Sin el reintento propio del driver (~10 s): el monitor debe enterarse en segundos.
+            cn = pyodbc.connect(config.AZURE_SQL_CONN.rstrip(";") + ";ConnectRetryCount=0",
+                                autocommit=True, timeout=config.CB_TIMEOUT_CONEXION)
+            cn.timeout = 5
+            cn.execute("SELECT 1").fetchval()
+        except pyodbc.Error as e:
+            if cn is not None:
+                _PoolAzure._cerrar(cn)
+            if es_error_conexion(e):
+                _abrir_circuito(e)
+            return False
+    with _candado:
+        _circuito["abierto_hasta"] = 0.0
+    _cerrar_circuito()
+    _pool.devolver(cn)
+    return True
+
+
 def _supabase() -> psycopg.Connection:
     if "supabase" not in g:
         try:

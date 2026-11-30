@@ -33,6 +33,16 @@ class Sesion extends ChangeNotifier {
   /// true si la última respuesta vino de la réplica (Azure SQL no disponible).
   bool contingencia = false;
 
+  /// true si ninguna API responde: el portal muestra la pantalla de mantenimiento.
+  bool caido = false;
+
+  void marcarCaido(bool c) {
+    if (c != caido) {
+      caido = c;
+      notifyListeners();
+    }
+  }
+
   Sesion() {
     final guardada = web.window.sessionStorage.getItem(_clave);
     if (guardada != null) {
@@ -77,6 +87,21 @@ class Sesion extends ChangeNotifier {
   }
 }
 
+const mensajeMantenimiento = 'El sistema está en mantenimiento. Intente de nuevo en unos minutos.';
+
+/// ¿Responde el sistema? Se usa desde la pantalla de mantenimiento para reintentar.
+Future<bool> sistemaDisponible() async {
+  try {
+    final base = _apiBase.isEmpty ? Uri.base.origin : _apiBase;
+    final r = await http.get(Uri.parse('$base/health?t=${DateTime.now().millisecondsSinceEpoch}'))
+        .timeout(const Duration(seconds: 8));
+    // Nginx responde 503 SERVICIO_NO_DISPONIBLE cuando no hay APIs; 200 = el sistema responde.
+    return r.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Cliente REST de la plataforma. El portal siempre actúa con el rol PACIENTE.
 class Api {
   Api(this.sesion);
@@ -109,12 +134,23 @@ class Api {
     try {
       r = await peticion;
     } catch (_) {
-      throw ApiError('No hay conexión con el servidor. Intente de nuevo.');
+      sesion.marcarCaido(true);
+      throw ApiError(mensajeMantenimiento);
     }
+    dynamic cuerpo;
+    try {
+      cuerpo = r.body.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
+    } catch (_) {
+      cuerpo = null; // página HTML de error (no la generó la API)
+    }
+    final d = cuerpo is Map ? cuerpo : const {};
+    final codigo = d['codigo'];
+    final caido = r.statusCode == 502 || r.statusCode == 504 ||
+        (r.statusCode == 503 && (codigo == 'SERVICIO_NO_DISPONIBLE' || codigo == 'SIN_BASES' || cuerpo == null));
+    sesion.marcarCaido(caido);
+    if (caido) throw ApiError(mensajeMantenimiento, r.statusCode, 'SERVICIO_NO_DISPONIBLE');
     sesion.marcarOrigen(r.headers['x-origen-datos']);
-    final cuerpo = r.body.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
     if (r.statusCode >= 400) {
-      final d = cuerpo is Map ? cuerpo : const {};
       if (r.statusCode == 503 && d['codigo'] == 'MODO_CONTINGENCIA') sesion.marcarOrigen('supabase');
       if (r.statusCode == 401 && sesion.autenticado) sesion.cerrar();
       throw ApiError((d['error'] as String?) ?? 'Error ${r.statusCode}', r.statusCode, d['codigo'] as String?);

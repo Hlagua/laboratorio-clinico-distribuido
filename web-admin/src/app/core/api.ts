@@ -9,6 +9,17 @@ export class EstadoSistema {
   readonly origenDatos = signal<'azure' | 'supabase' | null>(null);
   readonly instancia = signal<string | null>(null);
   readonly vm = signal<string | null>(null);
+  /** Ninguna API responde (sin conexión, 502/504, 503 SERVICIO_NO_DISPONIBLE de Nginx o SIN_BASES). */
+  readonly caido = signal(false);
+  /** El usuario escribió algo que todavía no se guardó (para no recargar la pantalla al volver el sistema). */
+  readonly sinGuardar = signal(false);
+}
+
+/** ¿El error indica que el servidor no está disponible (y no un error de negocio)? */
+export function servidorCaido(e: HttpErrorResponse): boolean {
+  return e.status === 0 || e.status === 502 || e.status === 504
+    || (e.status === 503 && ['SERVICIO_NO_DISPONIBLE', 'SIN_BASES'].includes(e.error?.codigo))
+    || (e.status === 503 && typeof e.error === 'string');   // página HTML de error, no un JSON de la API
 }
 
 /** Agrega el token y el rol activo; registra el origen de datos; cierra sesión ante 401. */
@@ -26,6 +37,8 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     tap({
       next: (ev) => {
         if (ev instanceof HttpResponse) {
+          estado.caido.set(false);
+          if (req.method !== 'GET') estado.sinGuardar.set(false);   // se guardó
           const origen = ev.headers.get('X-Origen-Datos');
           if (origen === 'azure' || origen === 'supabase') estado.origenDatos.set(origen);
           estado.instancia.set(ev.headers.get('X-Instancia'));
@@ -33,6 +46,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
         }
       },
       error: (e: HttpErrorResponse) => {
+        if (req.url.startsWith('/api/') && servidorCaido(e)) estado.caido.set(true);
         if (e.status === 503 && e.error?.codigo === 'MODO_CONTINGENCIA') estado.origenDatos.set('supabase');
         if (e.status === 401 && token && !req.url.startsWith('/api/auth/login')) {
           auth.logout(); // vuelve al login único
@@ -52,7 +66,7 @@ export function nombreArchivo(url: string): string {
 
 export function mensajeError(e: unknown): string {
   if (e instanceof HttpErrorResponse) {
-    if (e.status === 0) return 'No hay conexión con el servidor.';
+    if (servidorCaido(e)) return 'El sistema está en mantenimiento. Intente de nuevo en unos minutos.';
     return e.error?.error ?? `Error ${e.status}`;
   }
   return e instanceof Error ? e.message : 'Error inesperado.';
