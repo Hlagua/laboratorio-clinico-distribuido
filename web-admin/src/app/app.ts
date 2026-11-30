@@ -243,7 +243,14 @@ export class App {
     let limpio = el.value.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '');
     const tipo = this.tipoCampo(el);
     if (tipo) limpio = limpio.replace(/\D/g, '').slice(0, tipo === 'ruc' ? 13 : 10);
-    if ((el as HTMLInputElement).type === 'number') limpio = limpio.replace(/[^\d.,-]/g, '');
+    if ((el as HTMLInputElement).type === 'number') {
+      // Solo dígitos, un separador decimal y, si el campo admite negativos, el signo; máximo 12 caracteres.
+      const min = (el as HTMLInputElement).min;
+      limpio = limpio.replace(min !== '' && Number(min) >= 0 ? /[^\d.,]/g : /[^\d.,-]/g, '').slice(0, 12);
+    }
+    // Largo máximo, aplicado DESPUÉS de limpiar (ver limites()).
+    const max = Number(el.dataset['max'] || 0);
+    if (max) limpio = limpio.slice(0, max);
     if (limpio !== el.value) {
       el.value = limpio;
       el.dispatchEvent(new Event('input'));
@@ -261,26 +268,60 @@ export class App {
     return null;
   }
 
-  /** Al entrar a un campo: largo máximo coherente si no lo tiene y teclado numérico donde corresponde. */
+  /**
+   * Al entrar a un campo: fija su largo máximo coherente y teclado numérico donde corresponde.
+   * El largo se guarda en data-max y se QUITA el maxlength del navegador: al pegar, el navegador
+   * cortaba el texto antes de limpiarlo («17ab12cd345678» quedaba en «171234»). Ahora se limpia
+   * primero y se corta después (sinEmojis y las directivas de core/entrada.ts).
+   */
   @HostListener('document:focusin', ['$event'])
   protected limites(e: FocusEvent) {
     const el = e.target as HTMLInputElement | HTMLTextAreaElement | null;
     if (!el || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+    if (['number', 'date', 'time', 'checkbox', 'radio', 'file', 'color', 'range', 'hidden'].includes(el.type)) return;
     const tipo = this.tipoCampo(el);
-    if (tipo) {
-      el.setAttribute('maxlength', tipo === 'ruc' ? '13' : '10');
-      el.setAttribute('inputmode', 'numeric');
-      return;
+    if (!el.dataset['max']) {
+      const largo = tipo ? (tipo === 'ruc' ? 13 : 10)
+        : el.maxLength > 0 ? el.maxLength
+        : el instanceof HTMLTextAreaElement ? 2000
+        : el.type === 'search' ? 80
+        : el.type === 'password' ? 72          // límite de bcrypt
+        : el.type === 'email' ? 150 : 120;
+      el.dataset['max'] = String(largo);
     }
-    if (el.maxLength > 0 || ['number', 'date', 'time', 'checkbox', 'radio', 'file', 'color', 'range'].includes(el.type)) return;
-    el.setAttribute('maxlength', el instanceof HTMLTextAreaElement ? '2000' : el.type === 'search' ? '80' : '120');
+    el.removeAttribute('maxlength');
+    if (tipo) el.setAttribute('inputmode', 'numeric');
+  }
+
+  /**
+   * Campos numéricos: lo pegado o arrastrado se limpia ANTES de entrar. El bloqueo de teclas de abajo
+   * no ve lo pegado, y si el texto queda inválido («-1e5…») el navegador entrega value = '' y ya no se
+   * puede limpiar después. Solo pasan dígitos, un separador y (si el campo lo admite) el signo; máx. 12.
+   */
+  @HostListener('document:beforeinput', ['$event'])
+  protected numeroPegado(e: InputEvent) {
+    const el = e.target as HTMLInputElement | null;
+    if (el?.type !== 'number' || e.data == null) return;
+    const sinNegativos = el.min !== '' && Number(el.min) >= 0;
+    const permitido = sinNegativos ? /[\d.,]/ : /[\d.,-]/;
+    const limpio = [...e.data].filter((c) => permitido.test(c)).join('').replace(',', '.');
+    const total = el.value.length + e.data.length;
+    if (limpio === e.data && total <= 12) return;           // nada que corregir
+    e.preventDefault();
+    if (!limpio || (el.value === '' && el.validity.badInput)) return;
+    // Los campos numéricos no exponen el cursor: se agrega al final, como al tipear.
+    el.value = (el.value + limpio).slice(0, 12);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   /** En los campos numéricos no se aceptan letras ni la "e" de la notación científica. */
   @HostListener('document:keydown', ['$event'])
   protected soloNumerico(e: KeyboardEvent) {
     const el = e.target as HTMLInputElement | null;
-    if (el?.type === 'number' && ['e', 'E', '+'].includes(e.key)) e.preventDefault();
+    if (el?.type !== 'number') return;
+    // Sin notación científica; sin signo negativo si el campo no admite valores menores que 0.
+    const sinNegativos = el.min !== '' && Number(el.min) >= 0;
+    if (['e', 'E', '+'].includes(e.key) || (e.key === '-' && sinNegativos)) e.preventDefault();
   }
 
   protected cambiar(r: Rol) {

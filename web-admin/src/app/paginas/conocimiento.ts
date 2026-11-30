@@ -82,8 +82,8 @@ const SIMBOLO: Record<string, string> = { '<': '<', '<=': '≤', '>': '>', '>=':
               <select [name]="'o' + $index" [(ngModel)]="c.operador">
                 <option value="<">&lt;</option><option value="<=">≤</option><option value=">">&gt;</option><option value=">=">≥</option><option value="ENTRE">entre</option>
               </select>
-              <input type="number" step="any" [name]="'v' + $index" [(ngModel)]="c.valor" placeholder="valor" />
-              @if (c.operador === 'ENTRE') { <input type="number" step="any" [name]="'v2' + $index" [(ngModel)]="c.valor2" placeholder="hasta" /> }
+              <input type="number" step="any" min="0" max="1000000" [name]="'v' + $index" [(ngModel)]="c.valor" placeholder="valor" />
+              @if (c.operador === 'ENTRE') { <input type="number" step="any" min="0" max="1000000" [name]="'v2' + $index" [(ngModel)]="c.valor2" placeholder="hasta" /> }
               <button type="button" class="secundario chico" (click)="n.condiciones.splice($index, 1)">Quitar</button>
             </div>
           }
@@ -151,7 +151,7 @@ const SIMBOLO: Record<string, string> = { '<': '<', '<=': '≤', '>': '>', '>=':
           <div class="fila">
             <div class="campo"><label>Dosis</label><input name="md" maxlength="60" [(ngModel)]="med.dosis" placeholder="1 tableta (500 mg)" required /></div>
             <div class="campo"><label>Frecuencia</label><input name="mf" maxlength="60" [(ngModel)]="med.frecuencia" placeholder="cada 12 horas" required /></div>
-            <div class="campo"><label>Duración (días)</label><input name="mdu" type="number" min="1" [(ngModel)]="med.duracion_dias" /></div>
+            <div class="campo"><label>Duración (días)</label><input name="mdu" type="number" min="1" max="180" [(ngModel)]="med.duracion_dias" /></div>
           </div>
           <div class="campo"><label>Indicaciones (cómo tomarlo)</label><textarea name="mi" maxlength="1000" [(ngModel)]="med.indicaciones" required></textarea></div>
           <div class="campo"><label>Advertencias</label><input name="ma" maxlength="500" [(ngModel)]="med.advertencias" /></div>

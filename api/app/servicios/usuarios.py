@@ -8,7 +8,7 @@ from ..paginacion import donde, listar, rango_fechas
 from ..errores import ApiError
 from ..pdf import pdf_ingresos
 from ..seguridad import ROLES, hash_password, requiere, usuario_actual, validar_password
-from ..validacion import cedula, correo, cuerpo, entero, fecha, nacimiento, nombre, telefono, texto
+from ..validacion import cedula, correo, cuerpo, entero, fecha, letras, nacimiento, nombre, telefono, texto
 
 bp = Blueprint("usuarios", __name__, url_prefix="/api")
 
@@ -60,7 +60,7 @@ def crear_usuario():
         telefono=telefono(d), email=correo(d),
         password_hash=hash_password(password), rol_codigo=rol,
         registro_profesional=texto(d, "registro_profesional", False, 30),
-        especialidad_o_area=texto(d, "especialidad_o_area", False, 100), admin_id=usuario_actual()["usuario_id"])
+        especialidad_o_area=letras(d, "especialidad_o_area", False, 100), admin_id=usuario_actual()["usuario_id"])
     return jsonify(usuario_id=usuario_id), 201
 
 
@@ -73,7 +73,7 @@ def asignar_rol(usuario_id: int):
         raise ApiError(f"Rol inválido. Opciones: {', '.join(ROLES)}.", 422, "ROL_INVALIDO")
     db.ejecutar_sp("sp_asignar_rol", usuario_id=usuario_id, rol_codigo=rol,
                    registro_profesional=texto(d, "registro_profesional", False, 30),
-                   especialidad_o_area=texto(d, "especialidad_o_area", False, 100),
+                   especialidad_o_area=letras(d, "especialidad_o_area", False, 100),
                    admin_id=usuario_actual()["usuario_id"])
     return jsonify(mensaje=f"Rol {rol} asignado.", usuario_id=usuario_id)
 

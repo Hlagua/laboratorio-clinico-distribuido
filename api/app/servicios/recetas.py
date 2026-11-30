@@ -67,8 +67,8 @@ def guardar_medicamento():
     if not isinstance(diagnosticos, list) or not all(isinstance(x, int) for x in diagnosticos):
         raise ApiError("'diagnosticos' debe ser una lista de ids.", 422, "TIPO_INVALIDO")
     duracion = d.get("duracion_dias")
-    if duracion is not None and (not isinstance(duracion, int) or duracion <= 0):
-        raise ApiError("'duracion_dias' debe ser un entero positivo.", 422, "TIPO_INVALIDO")
+    if duracion is not None and (isinstance(duracion, bool) or not isinstance(duracion, int) or not 1 <= duracion <= 180):
+        raise ApiError("'duracion_dias' debe ser un entero entre 1 y 180.", 422, "TIPO_INVALIDO")
     medicamento_id = db.ejecutar_sp(
         "sp_guardar_medicamento", "medicamento_id", nombre=texto(d, "nombre", maximo=120),
         presentacion=texto(d, "presentacion", maximo=120), via=texto(d, "via", False, 30) or "Oral",

@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Nacimiento, nacimientoValido, SoloLetras, SoloNumeros } from '../core/entrada';
+import { Nacimiento, nacimientoValido, SoloLetras, SoloNumeros, SoloTexto } from '../core/entrada';
 import { Api, mensajeError } from '../core/api';
 import { AuthService, NOMBRE_ROL, Rol } from '../core/auth';
 import { fechaHora } from '../core/formato';
@@ -10,7 +10,7 @@ import { Mensajes, Modal } from '../core/ui';
 
 @Component({
   selector: 'app-usuarios',
-  imports: [Mensajes, Modal, FormsModule, SoloNumeros, SoloLetras, Nacimiento, Paginador],
+  imports: [Mensajes, Modal, FormsModule, SoloNumeros, SoloLetras, SoloTexto, Nacimiento, Paginador],
   template: `
     <h1>Usuarios y roles</h1>
     <p class="sub">Una persona puede tener varios roles (por ejemplo, un médico que también es paciente).</p>
@@ -66,7 +66,7 @@ import { Mensajes, Modal } from '../core/ui';
                     @for (r of roles; track r) { <option [value]="r">{{ nombre(r) }}</option> }</select>
                   @if (rolNuevo[u.usuario_id] === 'MEDICO' || rolNuevo[u.usuario_id] === 'LABORATORISTA') {
                     <input placeholder="Registro profesional" maxlength="30" [(ngModel)]="registro[u.usuario_id]" />
-                    <input placeholder="Especialidad / área" maxlength="100" [(ngModel)]="area[u.usuario_id]" />
+                    <input soloTexto placeholder="Especialidad / área" maxlength="100" [(ngModel)]="area[u.usuario_id]" />
                   }
                   <button class="chico" [disabled]="!rolNuevo[u.usuario_id]" (click)="asignar(u)">Agregar</button>
                 </div>
@@ -96,14 +96,14 @@ import { Mensajes, Modal } from '../core/ui';
         </div>
         <div class="fila">
           <div class="campo"><label>Correo</label><input type="email" name="em" maxlength="150" [(ngModel)]="n.email" required /></div>
-          <div class="campo"><label>Contraseña inicial</label><input type="password" name="pw" [(ngModel)]="n.password" required autocomplete="new-password" /></div>
+          <div class="campo"><label>Contraseña inicial</label><input type="password" name="pw" maxlength="72" [(ngModel)]="n.password" required autocomplete="new-password" /></div>
           <div class="campo"><label>Rol</label><select name="ro" [(ngModel)]="n.rol">
             @for (r of roles; track r) { <option [value]="r">{{ nombre(r) }}</option> }</select></div>
         </div>
         @if (n.rol === 'MEDICO' || n.rol === 'LABORATORISTA') {
           <div class="fila">
             <div class="campo"><label>Registro profesional</label><input name="rp" maxlength="30" [(ngModel)]="n.registro_profesional" required /></div>
-            <div class="campo"><label>{{ n.rol === 'MEDICO' ? 'Especialidad' : 'Área' }}</label><input name="es" maxlength="100" [(ngModel)]="n.especialidad_o_area" /></div>
+            <div class="campo"><label>{{ n.rol === 'MEDICO' ? 'Especialidad' : 'Área' }}</label><input name="es" soloTexto maxlength="100" [(ngModel)]="n.especialidad_o_area" /></div>
           </div>
         }
         <button type="submit">Crear usuario</button>

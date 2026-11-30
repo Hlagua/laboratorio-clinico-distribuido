@@ -2,6 +2,7 @@
 import json
 import re
 import logging
+from decimal import Decimal
 
 from flask import Blueprint, Response, jsonify, request
 
@@ -10,7 +11,7 @@ from ..errores import ApiError, no_encontrado, prohibido
 from ..paginacion import donde, listar, rango_fechas
 from ..pdf import pdf_resultados
 from ..seguridad import perfil, requiere, rol_actual, usuario_actual
-from ..validacion import cuerpo, entero, lista_enteros, texto
+from ..validacion import cuerpo, decimal, entero, letras, lista_enteros, texto
 
 bp = Blueprint("examenes", __name__, url_prefix="/api")
 log = logging.getLogger("api")
@@ -55,21 +56,50 @@ def catalogo():
     return jsonify(tipos)
 
 
+def _parametros(lista) -> list[dict]:
+    """Parámetros de un examen nuevo, validados antes de llegar a la base (antes iban tal cual)."""
+    if not isinstance(lista, list) or not lista:
+        raise ApiError("Envíe al menos un parámetro.", 422, "CAMPO_REQUERIDO")
+    if len(lista) > 30:
+        raise ApiError("Un examen puede tener hasta 30 parámetros.", 422, "RANGO_INVALIDO")
+    limpios = []
+    for p in lista:
+        if not isinstance(p, dict):
+            raise ApiError("Cada parámetro debe ser un objeto.", 422, "TIPO_INVALIDO")
+        minimo, maximo = decimal(p, "valor_ref_min", False), decimal(p, "valor_ref_max", False)
+        for v in (minimo, maximo):
+            if v is not None and not 0 <= v <= Decimal("1000000"):
+                raise ApiError("Los valores de referencia deben estar entre 0 y 1 000 000.", 422, "RANGO_INVALIDO")
+        if minimo is not None and maximo is not None and minimo > maximo:
+            raise ApiError("El valor mínimo de referencia no puede ser mayor que el máximo.", 422, "RANGO_INVALIDO")
+        limpios.append({
+            "nombre": texto(p, "nombre", maximo=100), "unidad": texto(p, "unidad", False, 30),
+            "valor_ref_min": float(minimo) if minimo is not None else None,
+            "valor_ref_max": float(maximo) if maximo is not None else None,
+            "valor_ref_texto": texto(p, "valor_ref_texto", False, 100),
+        })
+    return limpios
+
+
 @bp.post("/examenes/catalogo")
 @requiere("ADMIN")
 def crear_tipo_examen():
     """Agrega un examen al catálogo con sus parámetros, en una sola transacción."""
     d = cuerpo()
-    parametros = d.get("parametros") or []
-    if not isinstance(parametros, list) or not parametros:
-        raise ApiError("Envíe al menos un parámetro.", 422, "CAMPO_REQUERIDO")
+    parametros = _parametros(d.get("parametros"))
+    precio = decimal(d, "precio")
+    if not Decimal("0.01") <= precio <= Decimal("10000"):
+        raise ApiError("El precio debe estar entre 0,01 y 10 000 USD.", 422, "RANGO_INVALIDO")
+    horas = entero(d, "tiempo_entrega_horas", False) or 24
+    if horas > 720:
+        raise ApiError("El tiempo de entrega no puede pasar de 720 horas (30 días).", 422, "RANGO_INVALIDO")
     tipo_id = db.ejecutar_sp(
         "sp_crear_tipo_examen", "tipo_examen_id",
-        categoria=texto(d, "categoria", maximo=80), codigo=texto(d, "codigo", maximo=20).upper(),
+        categoria=letras(d, "categoria", maximo=80), codigo=texto(d, "codigo", maximo=20).upper(),
         nombre=texto(d, "nombre", maximo=120), descripcion=texto(d, "descripcion", False),
-        tipo_muestra=texto(d, "tipo_muestra", maximo=50), precio=d.get("precio"),
+        tipo_muestra=texto(d, "tipo_muestra", maximo=50), precio=precio,
         requiere_ayuno=bool(d.get("requiere_ayuno")), indicaciones=texto(d, "indicaciones", False),
-        tiempo_entrega_horas=entero(d, "tiempo_entrega_horas", False) or 24,
+        tiempo_entrega_horas=horas,
         parametros=json.dumps(parametros), usuario_id=usuario_actual()["usuario_id"])
     return jsonify(tipo_examen_id=tipo_id), 201
 

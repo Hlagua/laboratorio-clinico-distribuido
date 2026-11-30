@@ -1,5 +1,6 @@
 """Servicio de citas: franjas disponibles, reservas, cancelaciones y agenda."""
 import json
+import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -388,7 +389,11 @@ def crear_franjas():
         raise ApiError("Envíe 'desde' y 'hasta' (AAAA-MM-DD).", 422, "TIPO_INVALIDO")
     if hasta < desde or (hasta - desde).days > DIAS_RESERVAR + 2:
         raise ApiError(f"El rango debe ser válido y de máximo {DIAS_RESERVAR + 2} días.", 422, "RANGO_INVALIDO")
+    if not all(isinstance(h, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", h) for h in (h_ini, h_fin)) or h_fin <= h_ini:
+        raise ApiError("Las horas deben tener el formato HH:MM y la final ser posterior a la inicial.", 422, "TIPO_INVALIDO")
     intervalo = entero(d, "intervalo_minutos", False) or 30
+    if not 10 <= intervalo <= 120:
+        raise ApiError("El intervalo debe estar entre 10 y 120 minutos.", 422, "RANGO_INVALIDO")
     medico_id = entero(d, "medico_id", False)          # None = turnos de toma de muestras de una sucursal
     laboratorio_id = None
     if not medico_id:
@@ -398,6 +403,8 @@ def crear_franjas():
                            laboratorio_id, True, True, contingencia=False):
             raise ApiError("Elija una sucursal activa de la empresa.", 422, "SUCURSAL_INVALIDA")
     capacidad = entero(d, "capacidad", False) or (1 if medico_id else 3)
+    if capacidad > 20:
+        raise ApiError("La capacidad por turno debe estar entre 1 y 20 pacientes.", 422, "RANGO_INVALIDO")
     creadas = db.ejecutar("""
         ;WITH d10 AS (SELECT i FROM (VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) v(i)),
          n AS (SELECT a.i + b.i * 10 + c.i * 100 AS i FROM d10 a CROSS JOIN d10 b CROSS JOIN d10 c),

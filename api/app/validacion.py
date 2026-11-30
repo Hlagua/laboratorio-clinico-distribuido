@@ -129,6 +129,20 @@ def nombre(datos: dict, campo: str) -> str:
     return valor
 
 
+_LETRAS_Y_SIGNOS = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' /,.()-]+$")
+
+
+def letras(datos: dict, campo: str, requerido: bool = True, maximo: int = 100) -> str | None:
+    """Texto sin números (especialidad, área, categoría): letras, espacios y / , . ( ) - '."""
+    valor = texto(datos, campo, requerido, maximo)
+    if valor is None:
+        return None
+    valor = " ".join(valor.split())
+    if not _LETRAS_Y_SIGNOS.match(valor):
+        raise ApiError(f"'{campo}' solo puede tener letras (sin números ni símbolos).", 422, "TIPO_INVALIDO")
+    return valor
+
+
 def telefono(datos: dict, campo: str = "telefono") -> str | None:
     """Teléfono opcional: 9 o 10 dígitos, empieza con 0 (fijo o celular de Ecuador)."""
     valor = texto(datos, campo, False, 10)

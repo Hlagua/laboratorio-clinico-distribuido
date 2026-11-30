@@ -31,8 +31,8 @@ import { Mensajes, Modal } from '../core/ui';
                 <td><strong>{{ l.nombre }}</strong></td>
                 <td><input maxlength="250" [(ngModel)]="ed.direccion" placeholder="Dirección" />
                   <input maxlength="10" inputmode="numeric" [(ngModel)]="ed.telefono" placeholder="Teléfono" /></td>
-                <td><input type="number" step="0.000001" [(ngModel)]="ed.latitud" placeholder="Latitud" />
-                  <input type="number" step="0.000001" [(ngModel)]="ed.longitud" placeholder="Longitud" /></td>
+                <td><input type="number" step="0.000001" min="-90" max="90" [(ngModel)]="ed.latitud" placeholder="Latitud" />
+                  <input type="number" step="0.000001" min="-180" max="180" [(ngModel)]="ed.longitud" placeholder="Longitud" /></td>
                 <td><button class="chico" (click)="guardar(l)">Guardar</button>
                   <button class="secundario chico" (click)="editando.set(null)">Cancelar</button></td>
               </tr>
@@ -81,8 +81,8 @@ import { Mensajes, Modal } from '../core/ui';
         </div>
         @if (nuevo.propio) {
           <div class="fila">
-            <div class="campo"><label for="la">Latitud</label><input id="la" name="la" type="number" step="0.000001" [(ngModel)]="nuevo.latitud" placeholder="-1.2417" /></div>
-            <div class="campo"><label for="lo">Longitud</label><input id="lo" name="lo" type="number" step="0.000001" [(ngModel)]="nuevo.longitud" placeholder="-78.6197" /></div>
+            <div class="campo"><label for="la">Latitud</label><input id="la" name="la" type="number" step="0.000001" min="-90" max="90" [(ngModel)]="nuevo.latitud" placeholder="-1.2417" /></div>
+            <div class="campo"><label for="lo">Longitud</label><input id="lo" name="lo" type="number" step="0.000001" min="-180" max="180" [(ngModel)]="nuevo.longitud" placeholder="-78.6197" /></div>
           </div>
           <small class="muted">En Google Maps: clic derecho sobre el lugar y copie los dos números (latitud, longitud).</small>
         }

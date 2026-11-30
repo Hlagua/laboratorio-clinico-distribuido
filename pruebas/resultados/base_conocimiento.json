@@ -1,113 +1,113 @@
 [
   {
-    "hora": "14:29:50",
+    "hora": "21:55:18",
     "ok": true,
     "prueba": "motor de reglas evalúa las solicitudes con resultados",
-    "solicitudes": 54,
-    "sugerencias": 45
+    "solicitudes": 57,
+    "sugerencias": 46
   },
   {
-    "hora": "14:32:23",
+    "hora": "21:58:02",
     "ok": true,
     "prueba": "re-evaluar es idempotente (no duplica sugerencias)",
     "nuevas": 0
   },
   {
-    "hora": "14:33:22",
+    "hora": "21:59:05",
     "ok": true,
     "prueba": "la sugerencia explica qué valores la dispararon",
     "cie10": "R73.0",
     "explicacion": "Glucosa 118 mg/dL (entre 100 y 125.9)"
   },
   {
-    "hora": "14:33:23",
+    "hora": "21:59:06",
     "ok": true,
     "prueba": "reglas con condiciones y precisión",
     "reglas": 12
   },
   {
-    "hora": "14:33:24",
+    "hora": "21:59:07",
     "ok": true,
     "prueba": "diagnósticos CIE-10 con protocolo",
     "diagnosticos": 11
   },
   {
-    "hora": "14:33:26",
+    "hora": "21:59:09",
     "ok": true,
     "prueba": "guía clínica desde MongoDB Atlas",
     "titulo": "Alteraciones de la glucosa en ayunas"
   },
   {
-    "hora": "14:33:28",
+    "hora": "21:59:11",
     "ok": true,
     "prueba": "guía inexistente -> 404"
   },
   {
-    "hora": "14:33:29",
+    "hora": "21:59:13",
     "ok": true,
     "prueba": "el médico responde la sugerencia (403 si no es su paciente)",
     "estado": 200,
     "nuevo_estado": "DESCARTADA"
   },
   {
-    "hora": "14:33:30",
+    "hora": "21:59:14",
     "ok": true,
     "prueba": "una sugerencia ya respondida no se vuelve a responder",
     "estado": 409
   },
   {
-    "hora": "14:33:31",
+    "hora": "21:59:15",
     "ok": true,
     "prueba": "médico no crea reglas -> 403"
   },
   {
-    "hora": "14:33:32",
+    "hora": "21:59:15",
     "ok": true,
     "prueba": "laboratorista no ve reglas -> 403"
   },
   {
-    "hora": "14:33:32",
+    "hora": "21:59:16",
     "ok": true,
     "prueba": "sin token -> 401"
   },
   {
-    "hora": "14:33:33",
+    "hora": "21:59:17",
     "ok": true,
     "prueba": "regla inválida (ENTRE sin valor2) -> 422"
   },
   {
-    "hora": "14:33:49",
+    "hora": "21:59:33",
     "ok": true,
     "prueba": "réplica Supabase diagnostico",
     "azure": 11,
     "supabase": 11
   },
   {
-    "hora": "14:33:50",
+    "hora": "21:59:33",
     "ok": true,
     "prueba": "réplica Supabase protocolo",
     "azure": 11,
     "supabase": 11
   },
   {
-    "hora": "14:33:50",
+    "hora": "21:59:34",
     "ok": true,
     "prueba": "réplica Supabase regla_diagnostica",
     "azure": 12,
     "supabase": 12
   },
   {
-    "hora": "14:33:50",
+    "hora": "21:59:34",
     "ok": true,
     "prueba": "réplica Supabase regla_condicion",
     "azure": 16,
     "supabase": 16
   },
   {
-    "hora": "14:33:50",
+    "hora": "21:59:34",
     "ok": true,
     "prueba": "réplica Supabase sugerencia_diagnostica",
-    "azure": 45,
-    "supabase": 45
+    "azure": 46,
+    "supabase": 46
   }
 ]

@@ -1,0 +1,134 @@
+== Registro de paciente (portal)
+OK  422 /api/auth/registro     cedula                     emoji                  El campo 'cedula' no admite emojis.
+OK  422 /api/auth/registro     cedula                     letras                 La cédula no es válida.
+OK  422 /api/auth/registro     cedula                     demasiado largo        El campo 'cedula' admite máximo 10 caracteres.
+OK  422 /api/auth/registro     nombres                    emoji                  El campo 'nombres' no admite emojis.
+OK  422 /api/auth/registro     nombres                    51 caracteres          El campo 'nombres' admite máximo 50 caracteres.
+OK  422 /api/auth/registro     nombres                    con números            'nombres' solo puede tener letras.
+OK  422 /api/auth/registro     nombres                    con símbolos           'nombres' solo puede tener letras.
+OK  422 /api/auth/registro     apellidos                  emoji                  El campo 'apellidos' no admite emojis.
+OK  422 /api/auth/registro     apellidos                  51 caracteres          El campo 'apellidos' admite máximo 50 caracteres.
+OK  422 /api/auth/registro     apellidos                  con números            'apellidos' solo puede tener letras.
+OK  422 /api/auth/registro     apellidos                  con símbolos           'apellidos' solo puede tener letras.
+OK  422 /api/auth/registro     telefono                   emoji                  El campo 'telefono' no admite emojis.
+OK  422 /api/auth/registro     telefono                   letras                 El teléfono debe tener 9 o 10 dígitos y empezar con 0.
+OK  422 /api/auth/registro     telefono                   demasiado largo        El campo 'telefono' admite máximo 10 caracteres.
+OK  422 /api/auth/registro     direccion                  emoji                  El campo 'direccion' no admite emojis.
+OK  422 /api/auth/registro     direccion                  251 caracteres         El campo 'direccion' admite máximo 250 caracteres.
+OK  422 /api/auth/registro     email                      emoji                  El campo 'email' no admite emojis.
+OK  422 /api/auth/registro     email                      sin arroba             El correo no es válido.
+OK  422 /api/auth/registro     email                      151 caracteres         El campo 'email' admite máximo 150 caracteres.
+OK  422 /api/auth/registro     password                   emoji                  El campo 'password' no admite emojis.
+OK  422 /api/auth/registro     password                   73 caracteres          El campo 'password' admite máximo 72 caracteres.
+OK  422 /api/auth/registro     password                   con espacio            La contraseña no puede tener espacios.
+OK  422 /api/auth/registro     fecha_nacimiento           letras                 El campo 'fecha_nacimiento' debe tener formato AAAA-MM-DD.
+OK  422 /api/auth/registro     fecha_nacimiento           emoji                  El campo 'fecha_nacimiento' no admite emojis.
+OK  422 /api/auth/registro     fecha_nacimiento           hace 130 años          La fecha de nacimiento no es válida (máximo 120 años).
+
+== Usuarios (administrador)
+OK  422 /api/usuarios          nombres                    emoji                  El campo 'nombres' no admite emojis.
+OK  422 /api/usuarios          nombres                    51 caracteres          El campo 'nombres' admite máximo 50 caracteres.
+OK  422 /api/usuarios          nombres                    con números            'nombres' solo puede tener letras.
+OK  422 /api/usuarios          nombres                    con símbolos           'nombres' solo puede tener letras.
+OK  422 /api/usuarios          cedula                     emoji                  El campo 'cedula' no admite emojis.
+OK  422 /api/usuarios          cedula                     letras                 La cédula no es válida.
+OK  422 /api/usuarios          cedula                     demasiado largo        El campo 'cedula' admite máximo 10 caracteres.
+OK  422 /api/usuarios          registro_profesional       emoji                  El campo 'registro_profesional' no admite emojis.
+OK  422 /api/usuarios          registro_profesional       31 caracteres          El campo 'registro_profesional' admite máximo 30 caracteres.
+OK  422 /api/usuarios          especialidad_o_area        emoji                  El campo 'especialidad_o_area' no admite emojis.
+OK  422 /api/usuarios          especialidad_o_area        101 caracteres         El campo 'especialidad_o_area' admite máximo 100 caracteres.
+OK  422 /api/usuarios          especialidad_o_area        con números            'especialidad_o_area' solo puede tener letras (sin números ni símbolos
+OK  422 /api/usuarios          especialidad_o_area        con símbolos           'especialidad_o_area' solo puede tener letras (sin números ni símbolos
+OK  422 /api/usuarios          password                   emoji                  El campo 'password' no admite emojis.
+OK  422 /api/usuarios          password                   73 caracteres          El campo 'password' admite máximo 72 caracteres.
+OK  422 /api/usuarios          password                   con espacio            La contraseña no puede tener espacios.
+
+== Paciente de ventanilla (laboratorista)
+OK  422 /api/pacientes         nombres                    emoji                  El campo 'nombres' no admite emojis.
+OK  422 /api/pacientes         nombres                    51 caracteres          El campo 'nombres' admite máximo 50 caracteres.
+OK  422 /api/pacientes         nombres                    con números            'nombres' solo puede tener letras.
+OK  422 /api/pacientes         nombres                    con símbolos           'nombres' solo puede tener letras.
+OK  422 /api/pacientes         apellidos                  emoji                  El campo 'apellidos' no admite emojis.
+OK  422 /api/pacientes         apellidos                  51 caracteres          El campo 'apellidos' admite máximo 50 caracteres.
+OK  422 /api/pacientes         apellidos                  con números            'apellidos' solo puede tener letras.
+OK  422 /api/pacientes         apellidos                  con símbolos           'apellidos' solo puede tener letras.
+OK  422 /api/pacientes         telefono                   emoji                  El campo 'telefono' no admite emojis.
+OK  422 /api/pacientes         telefono                   letras                 El teléfono debe tener 9 o 10 dígitos y empezar con 0.
+OK  422 /api/pacientes         telefono                   demasiado largo        El campo 'telefono' admite máximo 10 caracteres.
+OK  422 /api/pacientes         direccion                  emoji                  El campo 'direccion' no admite emojis.
+OK  422 /api/pacientes         direccion                  251 caracteres         El campo 'direccion' admite máximo 250 caracteres.
+
+== Catálogo de exámenes (administrador)
+OK  422 /api/examenes/catalogo categoria                  emoji                  El campo 'categoria' no admite emojis.
+OK  422 /api/examenes/catalogo categoria                  81 caracteres          El campo 'categoria' admite máximo 80 caracteres.
+OK  422 /api/examenes/catalogo categoria                  con números            'categoria' solo puede tener letras (sin números ni símbolos).
+OK  422 /api/examenes/catalogo categoria                  con símbolos           'categoria' solo puede tener letras (sin números ni símbolos).
+OK  422 /api/examenes/catalogo codigo                     emoji                  El campo 'codigo' no admite emojis.
+OK  422 /api/examenes/catalogo codigo                     21 caracteres          El campo 'codigo' admite máximo 20 caracteres.
+OK  422 /api/examenes/catalogo nombre                     emoji                  El campo 'nombre' no admite emojis.
+OK  422 /api/examenes/catalogo nombre                     121 caracteres         El campo 'nombre' admite máximo 120 caracteres.
+OK  422 /api/examenes/catalogo tipo_muestra               emoji                  El campo 'tipo_muestra' no admite emojis.
+OK  422 /api/examenes/catalogo tipo_muestra               51 caracteres          El campo 'tipo_muestra' admite máximo 50 caracteres.
+OK  422 /api/examenes/catalogo precio                     letras                 El campo 'precio' debe ser numérico.
+OK  422 /api/examenes/catalogo precio                     emoji                  El campo 'precio' debe ser numérico.
+OK  422 /api/examenes/catalogo precio                     negativo               El precio debe estar entre 0,01 y 10 000 USD.
+OK  422 /api/examenes/catalogo precio                     enorme                 El campo 'precio' debe ser un número válido.
+OK  422 /api/examenes/catalogo parametros.0.nombre        emoji                  El campo 'nombre' no admite emojis.
+OK  422 /api/examenes/catalogo parametros.0.nombre        101 caracteres         El campo 'nombre' admite máximo 100 caracteres.
+OK  422 /api/examenes/catalogo parametros.0.unidad        emoji                  El campo 'unidad' no admite emojis.
+OK  422 /api/examenes/catalogo parametros.0.unidad        31 caracteres          El campo 'unidad' admite máximo 30 caracteres.
+OK  422 /api/examenes/catalogo parametros.0.valor_ref_min letras                 El campo 'valor_ref_min' debe ser numérico.
+OK  422 /api/examenes/catalogo parametros.0.valor_ref_min emoji                  El campo 'valor_ref_min' debe ser numérico.
+OK  422 /api/examenes/catalogo parametros.0.valor_ref_min negativo               Los valores de referencia deben estar entre 0 y 1 000 000.
+OK  422 /api/examenes/catalogo parametros.0.valor_ref_min enorme                 El campo 'valor_ref_min' debe ser un número válido.
+
+== Sucursales y laboratorios (administrador)
+OK  422 /api/laboratorios      nombre                     emoji                  El campo 'nombre' no admite emojis.
+OK  422 /api/laboratorios      nombre                     151 caracteres         El campo 'nombre' admite máximo 150 caracteres.
+OK  422 /api/laboratorios      direccion                  emoji                  El campo 'direccion' no admite emojis.
+OK  422 /api/laboratorios      direccion                  251 caracteres         El campo 'direccion' admite máximo 250 caracteres.
+OK  422 /api/laboratorios      telefono                   emoji                  El campo 'telefono' no admite emojis.
+OK  422 /api/laboratorios      telefono                   letras                 El teléfono debe tener 9 o 10 dígitos y empezar con 0.
+OK  422 /api/laboratorios      telefono                   demasiado largo        El campo 'telefono' admite máximo 10 caracteres.
+OK  422 /api/laboratorios      latitud                    letras                 'latitud' debe ser un número.
+OK  422 /api/laboratorios      latitud                    fuera de rango         'latitud' debe estar entre -90 y 90.
+OK  422 /api/laboratorios      longitud                   letras                 'longitud' debe ser un número.
+OK  422 /api/laboratorios      longitud                   fuera de rango         'longitud' debe estar entre -180 y 180.
+
+== Descuentos (administrador)
+OK  422 /api/descuentos        nombre                     emoji                  El campo 'nombre' no admite emojis.
+OK  422 /api/descuentos        nombre                     121 caracteres         El campo 'nombre' admite máximo 120 caracteres.
+OK  422 /api/descuentos        porcentaje                 letras                 'porcentaje' debe ser un número.
+OK  422 /api/descuentos        porcentaje                 emoji                  'porcentaje' debe ser un número.
+OK  422 /api/descuentos        porcentaje                 negativo               El descuento debe estar entre 1 % y 90 %.
+OK  422 /api/descuentos        porcentaje                 enorme                 El descuento debe estar entre 1 % y 90 %.
+OK  422 /api/descuentos        porcentaje                 95 %                   El descuento debe estar entre 1 % y 90 %.
+OK  422 /api/descuentos        desde                      letras                 Envíe 'desde' y 'hasta' (AAAA-MM-DD).
+OK  422 /api/descuentos        desde                      emoji                  Envíe 'desde' y 'hasta' (AAAA-MM-DD).
+
+== Medicamentos (administrador)
+OK  422 /api/medicamentos      nombre                     emoji                  El campo 'nombre' no admite emojis.
+OK  422 /api/medicamentos      nombre                     121 caracteres         El campo 'nombre' admite máximo 120 caracteres.
+OK  422 /api/medicamentos      presentacion               emoji                  El campo 'presentacion' no admite emojis.
+OK  422 /api/medicamentos      presentacion               121 caracteres         El campo 'presentacion' admite máximo 120 caracteres.
+OK  422 /api/medicamentos      dosis                      emoji                  El campo 'dosis' no admite emojis.
+OK  422 /api/medicamentos      dosis                      61 caracteres          El campo 'dosis' admite máximo 60 caracteres.
+OK  422 /api/medicamentos      frecuencia                 emoji                  El campo 'frecuencia' no admite emojis.
+OK  422 /api/medicamentos      frecuencia                 61 caracteres          El campo 'frecuencia' admite máximo 60 caracteres.
+OK  422 /api/medicamentos      indicaciones               emoji                  El campo 'indicaciones' no admite emojis.
+OK  422 /api/medicamentos      indicaciones               1001 caracteres        El campo 'indicaciones' admite máximo 1000 caracteres.
+OK  422 /api/medicamentos      duracion_dias              letras                 'duracion_dias' debe ser un entero entre 1 y 180.
+OK  422 /api/medicamentos      duracion_dias              negativo               'duracion_dias' debe ser un entero entre 1 y 180.
+OK  422 /api/medicamentos      duracion_dias              999 días               'duracion_dias' debe ser un entero entre 1 y 180.
+
+== Turnos de toma de muestras (administrador)
+OK  422 /api/citas/franjas     intervalo_minutos          letras                 El campo 'intervalo_minutos' debe ser un entero positivo.
+OK  422 /api/citas/franjas     intervalo_minutos          1 minuto               El intervalo debe estar entre 10 y 120 minutos.
+OK  422 /api/citas/franjas     intervalo_minutos          500 minutos            El intervalo debe estar entre 10 y 120 minutos.
+OK  422 /api/citas/franjas     capacidad                  letras                 El campo 'capacidad' debe ser un entero positivo.
+OK  422 /api/citas/franjas     capacidad                  999 pacientes          La capacidad por turno debe estar entre 1 y 20 pacientes.
+OK  422 /api/citas/franjas     hora_inicio                letras                 Las horas deben tener el formato HH:MM y la final ser posterior a la i
+OK  422 /api/citas/franjas     hora_inicio                emoji                  Las horas deben tener el formato HH:MM y la final ser posterior a la i
+OK  422 /api/citas/franjas     hora_inicio                25:00                  Las horas deben tener el formato HH:MM y la final ser posterior a la i
+
+Resultado: 117/117 entradas inválidas rechazadas
