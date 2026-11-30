@@ -33,6 +33,8 @@ def validar_password(password: str):
     if (len(password) < 8 or not any(c.isdigit() for c in password)
             or not any(c.isalpha() for c in password)):
         raise ApiError("La contraseña debe tener al menos 8 caracteres, letras y números.", 422, "PASSWORD_DEBIL")
+    if any(c.isspace() for c in password):
+        raise ApiError("La contraseña no puede tener espacios.", 422, "PASSWORD_DEBIL")
     if len(password.encode()) > 72:    # límite de bcrypt
         raise ApiError("La contraseña es demasiado larga.", 422, "PASSWORD_LARGA")
 

@@ -20,8 +20,10 @@ export function paginaVacia<T>(): Pagina<T> {
  * filtrándola antes por el texto buscado.
  */
 export function paginarLocal<T>(lista: T[], pagina: number, q = '', texto: (x: T) => string = (x) => JSON.stringify(x)): Pagina<T> {
-  const buscado = q.trim().toLowerCase();
-  const filtrados = buscado ? lista.filter((x) => texto(x).toLowerCase().includes(buscado)) : lista;
+  // Sin distinguir tildes ni mayúsculas, y con varias palabras ("sofia navarrete").
+  const normal = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const palabras = normal(q.trim()).split(/\s+/).filter(Boolean);
+  const filtrados = palabras.length ? lista.filter((x) => { const t = normal(texto(x)); return palabras.every((p) => t.includes(p)); }) : lista;
   const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
   const actual = Math.min(Math.max(1, pagina), paginas);
   return {
@@ -37,7 +39,7 @@ export function paginarLocal<T>(lista: T[], pagina: number, q = '', texto: (x: T
     @let p = pagina();
     <div class="paginador">
       <small class="muted">
-        @if (p.total) { {{ (p.pagina - 1) * p.por_pagina + 1 }}–{{ desde(p) }} de {{ p.total }} } @else { Sin registros }
+        @if (p.total) { {{ (p.pagina - 1) * p.por_pagina + 1 }}–{{ desde(p) }} de {{ p.total }} } @else { &nbsp; }
       </small>
       <div class="fila">
         <button type="button" class="secundario chico" [disabled]="p.pagina <= 1" (click)="cambiar.emit(p.pagina - 1)">← Anterior</button>

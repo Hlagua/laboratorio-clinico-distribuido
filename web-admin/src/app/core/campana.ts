@@ -1,5 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { NavigationStart, Router } from '@angular/router';
 import { Api } from './api';
 import { AuthService } from './auth';
 import { fechaHora } from './formato';
@@ -43,7 +43,7 @@ interface Aviso {
   styles: `
     .campana { position: relative; }
     .cuenta { background: var(--rojo); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
-    .panel { position: absolute; right: 0; top: 36px; width: min(360px, 90vw); max-height: 420px; overflow-y: auto; z-index: 40; }
+    .panel { position: absolute; right: 0; top: 36px; width: min(360px, calc(100vw - 32px)); max-height: 420px; overflow-y: auto; z-index: 40; }
     .aviso { border-top: 1px solid var(--borde); padding: 8px 0; }
     .aviso p { margin: 2px 0; font-size: 13px; }
     .aviso.nuevo { background: var(--verde-suave); margin: 0 -8px; padding: 8px; }
@@ -61,6 +61,12 @@ export class Campana implements OnInit {
   protected vista = 0;
   private readonly clave = () => `notificaciones-vistas-${this.auth.usuario()?.usuario_id}`;
   protected readonly nuevos = computed(() => this.avisos().filter((a) => a.notificacion_id > this.vista).length);
+
+  constructor() {
+    this.router.events.subscribe((e) => {
+      if (e instanceof NavigationStart && this.abierta()) this.abierta.set(false);
+    });
+  }
 
   ngOnInit() {
     try {

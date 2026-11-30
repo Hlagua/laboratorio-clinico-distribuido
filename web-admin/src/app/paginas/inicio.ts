@@ -50,7 +50,9 @@ export class Inicio implements OnInit {
         this.auth.tiene('ADMIN') ? this.api.get<unknown[]>('/api/pagos', { estado: 'PENDIENTE' }) : Promise.resolve([]),
       ]);
       const lista: Indicador[] = [{
-        titulo: medico ? 'Mis consultas de hoy' : 'Citas de hoy', valor: agenda.length,
+        titulo: medico ? 'Mis consultas de hoy' : 'Citas de hoy',
+        // Solo las que faltan atender (las atendidas o canceladas ya no cuentan).
+        valor: (agenda as { estado: string }[]).filter((c) => c.estado === 'CONFIRMADA' || c.estado === 'PENDIENTE_PAGO').length,
         detalle: medico ? 'Pacientes por atender' : this.auth.tiene('LABORATORISTA') ? 'Turnos de toma de muestras'
           : 'Consultas y tomas de muestras', ruta: '/agenda',
       }];

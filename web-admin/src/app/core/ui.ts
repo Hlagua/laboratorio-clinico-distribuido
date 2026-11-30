@@ -69,8 +69,9 @@ export class Modal {
     </div>
   `,
   styles: `
-    .pila { position: fixed; right: 20px; bottom: 84px; z-index: 70; display: flex; flex-direction: column; gap: 8px;
+    .pila { position: fixed; left: 264px; bottom: 24px; z-index: 70; display: flex; flex-direction: column; gap: 8px;
             max-width: min(420px, calc(100vw - 40px)); }
+    @media (max-width: 860px) { .pila { left: 16px; right: 16px; max-width: none; } }
     .tarjeta { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 8px; font-weight: 600;
                box-shadow: 0 4px 16px rgb(0 0 0 / 18%); animation: entrar .2s ease-out; }
     @keyframes entrar { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }

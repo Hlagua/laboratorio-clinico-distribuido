@@ -34,7 +34,19 @@ def crear_tratamiento():
 @bp.get("/tratamientos/mios")
 @requiere("PACIENTE")
 def mis_tratamientos():
-    return jsonify(db.leer(SQL_TRATAMIENTOS + " WHERE t.paciente_id = ? ORDER BY t.fecha_inicio DESC", perfil("paciente_id")))
+    """Cada tratamiento una vez (si se registró igual dos veces, queda el más reciente) y con su receta, si tiene."""
+    filas = db.leer(SQL_TRATAMIENTOS.replace("t.estado, t.created_at", "t.estado, t.created_at, rc.receta_id")
+                    .replace("JOIN {e}.medico m ON m.medico_id = t.medico_id",
+                             "LEFT JOIN {e}.receta rc ON rc.solicitud_id = t.solicitud_id AND rc.medico_id = t.medico_id "
+                             "JOIN {e}.medico m ON m.medico_id = t.medico_id")
+                    + " WHERE t.paciente_id = ? ORDER BY t.tratamiento_id DESC", perfil("paciente_id"))
+    vistos, unicos = set(), []
+    for t in filas:
+        clave = (t["diagnostico"], t["indicaciones"], t["medico_id"])
+        if clave not in vistos:
+            vistos.add(clave)
+            unicos.append(t)
+    return jsonify(sorted(unicos, key=lambda t: str(t["fecha_inicio"]), reverse=True))
 
 
 @bp.get("/tratamientos")

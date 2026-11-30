@@ -204,6 +204,8 @@ def elegir_laboratorio(d: dict) -> tuple[int, str | None]:
     if otro:
         if len(otro) < 3:
             raise ApiError("Escriba el nombre del laboratorio (y la ciudad).", 422, "CAMPO_REQUERIDO")
+        if not re.fullmatch(r"[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ .,()&/-]+", otro):
+            raise ApiError("El nombre del laboratorio solo puede tener letras, números y . , - ( ) & /", 422, "TIPO_INVALIDO")
         generico = db.leer_uno("SELECT laboratorio_id FROM {e}.laboratorio WHERE es_otro = ?", True, contingencia=False)
         if not generico:
             raise ApiError("La opción de otro laboratorio no está configurada.", 503, "NO_CONFIGURADO")

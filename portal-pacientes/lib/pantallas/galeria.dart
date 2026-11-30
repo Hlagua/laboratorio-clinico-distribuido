@@ -93,6 +93,8 @@ class _GaleriaState extends State<Galeria> {
           const Spacer(),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 500),
+            // Solo el mensaje nuevo (sin dibujar el anterior encima mientras se desvanece).
+            layoutBuilder: (actual, _) => actual ?? const SizedBox.shrink(),
             child: Column(
               key: ValueKey(f.titulo),
               crossAxisAlignment: CrossAxisAlignment.start,

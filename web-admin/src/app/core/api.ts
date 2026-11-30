@@ -43,6 +43,13 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
 };
 
 /** Traduce cualquier error HTTP a un mensaje legible para el usuario. */
+/** Nombre legible para un PDF a partir de su ruta: /api/recetas/6/pdf -> receta-6.pdf */
+export function nombreArchivo(url: string): string {
+  const partes = url.split('?')[0].split('/').filter((x) => x && x !== 'api' && x !== 'pdf');
+  const base = partes.join('-').replace('recetas', 'receta').replace('solicitudes', 'resultados').replace('pagos-factura', 'factura');
+  return `${base || 'documento'}.pdf`;
+}
+
 export function mensajeError(e: unknown): string {
   if (e instanceof HttpErrorResponse) {
     if (e.status === 0) return 'No hay conexión con el servidor.';
@@ -80,18 +87,19 @@ export class Api {
     return firstValueFrom(this.http.delete<T>(url));
   }
 
-  /** Descarga un archivo protegido: sin nombre lo abre en otra pestaña (PDF); con nombre lo guarda (XML). */
+  /**
+   * Descarga un archivo protegido (PDF o XML) con su nombre. Se usa un enlace con "download" porque abrir
+   * una pestaña después de esperar la respuesta lo bloquea el navegador y el usuario no ve nada.
+   */
   async abrirArchivo(url: string, nombre?: string): Promise<void> {
     const blob = await firstValueFrom(this.http.get(url, { responseType: 'blob' }));
     const enlace = URL.createObjectURL(blob);
-    if (nombre) {
-      const a = document.createElement('a');
-      a.href = enlace;
-      a.download = nombre;
-      a.click();
-    } else {
-      window.open(enlace, '_blank');
-    }
+    const a = document.createElement('a');
+    a.href = enlace;
+    a.download = nombre ?? nombreArchivo(url);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(enlace), 60_000);
   }
 }

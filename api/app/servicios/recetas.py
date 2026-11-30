@@ -11,6 +11,7 @@ El médico puede cambiar o borrar todo. Lo que se guarda es su receta; de cada
 medicamento se registra si modificó lo sugerido.
 """
 import json
+import re
 from datetime import date, timedelta
 
 from flask import Blueprint, Response, jsonify, request
@@ -181,7 +182,12 @@ def guardar_receta(solicitud_id: int):
         x["modificado"] = bool(i.get("modificado"))
         limpios.append(x)
     diagnostico = texto(d, "diagnostico", False, 500)
+    if not diagnostico:
+        raise ApiError("Escriba el diagnóstico de la receta.", 422, "CAMPO_REQUERIDO")
     generales = texto(d, "indicaciones_generales", False, 2000)
+    _validar_dosis(limpios)
+    if d.get("confirmar_alergia") is not True:
+        _revisar_alergias(solicitud_id, limpios)
     receta_id = db.ejecutar_sp(
         "sp_guardar_receta", "receta_id", solicitud_id=solicitud_id, medico_id=perfil("medico_id"),
         diagnostico=diagnostico, indicaciones_generales=generales,
@@ -190,6 +196,63 @@ def guardar_receta(solicitud_id: int):
     _registrar_tratamiento(receta, diagnostico, generales)
     _avisar_paciente(receta)
     return jsonify(receta)
+
+
+# Grupos de medicamentos para cruzar con las alergias del paciente (sin tildes, en minúsculas).
+GRUPOS_ALERGIA = {
+    "penicilina": ["penicilina", "amoxicilina", "ampicilina", "dicloxacilina", "oxacilina", "piperacilina", "bencilpenicilina"],
+    "cefalosporina": ["cefalexina", "cefuroxima", "ceftriaxona", "cefadroxilo", "cefazolina", "cefixima"],
+    "sulfa": ["sulfametoxazol", "cotrimoxazol", "sulfadiazina"],
+    "aine": ["ibuprofeno", "naproxeno", "diclofenaco", "ketorolaco", "meloxicam", "acido acetilsalicilico", "aspirina"],
+    "aspirina": ["acido acetilsalicilico", "aspirina"],
+    "macrolido": ["azitromicina", "claritromicina", "eritromicina"],
+    "quinolona": ["ciprofloxacina", "levofloxacina", "moxifloxacina"],
+    "paracetamol": ["paracetamol", "acetaminofen"],
+    "metamizol": ["metamizol", "dipirona"],
+}
+
+
+def _sin_tildes(t: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
+
+
+def _revisar_alergias(solicitud_id: int, items: list[dict]):
+    """Cruza cada medicamento con las alergias del paciente (por nombre y por grupo, p. ej. penicilina ->
+    amoxicilina). Si coincide, pide confirmación expresa del médico (confirmar_alergia: true)."""
+    fila = db.leer_uno("SELECT pa.alergias FROM {e}.solicitud_examen s JOIN {e}.paciente pa ON pa.paciente_id = s.paciente_id "
+                       "WHERE s.solicitud_id = ?", solicitud_id)
+    alergias = _sin_tildes((fila or {}).get("alergias") or "")
+    if not alergias.strip() or alergias.strip() in ("ninguna", "no", "ninguno", "niega"):
+        return
+    prohibidos: dict[str, str] = {}
+    for grupo, miembros in GRUPOS_ALERGIA.items():
+        if grupo in alergias or any(m in alergias for m in miembros):
+            for m in miembros:
+                prohibidos[m] = grupo
+    for palabra in re.findall(r"[a-z]{5,}", alergias):       # alergias escritas con el nombre del medicamento
+        prohibidos.setdefault(palabra, palabra)
+    for i in items:
+        nombre = _sin_tildes(f"{i['nombre']} {i.get('presentacion') or ''}")
+        for m, grupo in prohibidos.items():
+            if m in nombre:
+                raise ApiError(f"ALERTA DE ALERGIA: el paciente tiene registrado «{fila['alergias']}» y {i['nombre']} "
+                               f"pertenece al grupo «{grupo}». Confirme si de todas formas desea recetarlo.", 409, "ALERGIA")
+
+
+def _validar_dosis(items: list[dict]):
+    """Sin cantidades negativas ni duraciones imposibles, y cada medicamento con su forma de tomarlo."""
+    for n, i in enumerate(items, 1):
+        if not (i.get("indicaciones") or i.get("dosis")):
+            raise ApiError(f"Escriba cómo tomar el medicamento {n} ({i['nombre']}).", 422, "CAMPO_REQUERIDO")
+        texto_dosis = " ".join(str(i.get(k) or "") for k in ("dosis", "frecuencia", "cantidad", "indicaciones"))
+        if re.search(r"(^|[\s(:])-\s*\d", texto_dosis):
+            raise ApiError(f"El medicamento {n} ({i['nombre']}) tiene una cantidad negativa.", 422, "DOSIS_INVALIDA")
+        for dias in re.findall(r"(\d+)\s*d[ií]as?", _sin_tildes(texto_dosis)):
+            if not 1 <= int(dias) <= 180:
+                raise ApiError(f"La duración del medicamento {n} ({i['nombre']}) debe ser de 1 a 180 días.", 422, "DOSIS_INVALIDA")
+        if i.get("duracion_dias") and i["duracion_dias"] > 180:
+            raise ApiError(f"La duración del medicamento {n} ({i['nombre']}) debe ser de 1 a 180 días.", 422, "DOSIS_INVALIDA")
 
 
 def _indicaciones_texto(receta: dict, generales: str | None) -> str:

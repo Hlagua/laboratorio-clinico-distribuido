@@ -138,12 +138,14 @@ class _PanelState extends State<Panel> {
           ),
         _ => null,
       },
+      // Letra un poco más chica: en celulares angostos "Tratamientos" cabe en una línea.
       bottomNavigationBar: NavigationBar(
+        labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
         selectedIndex: _pestana,
         onDestinationSelected: (i) => setState(() => _pestana = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.calendar_month), label: 'Mis citas'),
-          NavigationDestination(icon: Icon(Icons.science), label: 'Mis exámenes'),
+          NavigationDestination(icon: Icon(Icons.calendar_month), label: 'Citas'),
+          NavigationDestination(icon: Icon(Icons.science), label: 'Exámenes'),
           NavigationDestination(icon: Icon(Icons.assignment_turned_in), label: 'Resultados'),
           NavigationDestination(icon: Icon(Icons.medication), label: 'Tratamientos'),
           NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Pagos'),
@@ -263,7 +265,8 @@ class _PanelState extends State<Panel> {
           subtitle: Text([
             '${fechaHora(s['created_at'])} · ${dinero(s['total'])}${s['estado'] == 'REGISTRADA' ? ' · pendiente de pago' : ''}',
             if (s['examenes_resumen'] != null) s['examenes_resumen'],
-            if (s['cita_fecha'] != null && s['laboratorio'] != null)
+            // Solo el turno vigente: si la cita se canceló, la solicitud queda sin turno.
+            if (s['cita_fecha'] != null && s['laboratorio'] != null && ['PENDIENTE_PAGO', 'CONFIRMADA', 'ATENDIDA'].contains(s['cita_estado']))
               'Toma de muestras: ${fechaLarga(s['cita_fecha'] as String)} ${hora(s['cita_hora'])} en ${s['laboratorio']}'
             else if (s['laboratorio_propio'] == false)
               'En ${s['laboratorio']} (externo)',
@@ -290,7 +293,7 @@ class _PanelState extends State<Panel> {
           ]),
           const SizedBox(height: 4),
           Text(s['examenes_resumen'] as String? ?? ''),
-          Text('Pedido el ${fechaHora(s['created_at'])}${s['medico'] != null ? ' · ordenado por Dr(a). ${s['medico']}' : ''}',
+          Text('Pedido el ${fechaHora(s['created_at'])}${(s['medico'] as String? ?? '').trim().isNotEmpty ? ' · ordenado por Dr(a). ${s['medico']}' : ''}',
               style: const TextStyle(color: Colors.grey, fontSize: 12)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -329,13 +332,19 @@ class _PanelState extends State<Panel> {
             const SizedBox(height: 6),
             Text('Dr(a). ${t['medico']} · desde ${t['fecha_inicio']}${t['fecha_fin'] != null ? ' hasta ${t['fecha_fin']}' : ''}',
                 style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            if (t['solicitud_id'] != null)
+            if (t['receta_id'] != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.medication),
-                  label: const Text('Ver receta'),
-                  onPressed: () => _abrir(DetalleSolicitud(id: t['solicitud_id'] as int)),
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('Receta (PDF)'),
+                  onPressed: () async {
+                    try {
+                      await api.abrirPdf('/api/recetas/${t['receta_id']}/pdf');
+                    } catch (e) {
+                      if (mounted) mostrarMensaje(context, '$e', error: true);
+                    }
+                  },
                 ),
               ),
           ]),
@@ -470,11 +479,11 @@ class _ListaState extends State<_Lista> {
           final paginas = (filtrados.length / porPagina).ceil().clamp(1, 1 << 30);
           final pagina = _pagina.clamp(0, paginas - 1);
           final visibles = filtrados.skip(pagina * porPagina).take(porPagina);
-          return ListaConSubir(izquierda: true, padding: const EdgeInsets.fromLTRB(12, 12, 12, 90), children: [
+          return ListaConSubir(izquierda: true, padding: const EdgeInsets.fromLTRB(12, 12, 12, 140), children: [
             TextField(
               controller: _buscar,
               inputFormatters: [sinEmojis, LengthLimitingTextInputFormatter(80)],
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar por código, examen, fecha o estado'),
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar (código, examen, estado)'),
               onChanged: (_) => setState(() => _pagina = 0),
             ),
             const SizedBox(height: 8),

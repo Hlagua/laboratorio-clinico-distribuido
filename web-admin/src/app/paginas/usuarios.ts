@@ -51,7 +51,9 @@ import { Mensajes, Modal } from '../core/ui';
                   <button class="secundario chico" (click)="editandoClave.set(editandoClave() === u.usuario_id ? null : u.usuario_id)">Restablecer clave</button>
                   @if (editandoClave() === u.usuario_id) {
                     <div class="fila mini clave">
-                      <input type="password" autocomplete="new-password" placeholder="Clave temporal" [(ngModel)]="claveNueva" />
+                      <input [type]="verClave() ? 'text' : 'password'" autocomplete="new-password" placeholder="Clave temporal" maxlength="72" [(ngModel)]="claveNueva" />
+                      <button type="button" class="secundario chico" (click)="verClave.set(!verClave())"
+                              [attr.aria-label]="verClave() ? 'Ocultar clave' : 'Ver clave'">{{ verClave() ? 'Ocultar' : 'Ver' }}</button>
                       <button class="chico" [disabled]="claveNueva.length < 8" (click)="restablecer(u)">Guardar</button>
                     </div>
                     <small class="muted">Mínimo 8 caracteres con letras y números. Désela al usuario en persona.</small>
@@ -60,7 +62,7 @@ import { Mensajes, Modal } from '../core/ui';
               </td>
               <td>
                 <div class="fila mini">
-                  <select [(ngModel)]="rolNuevo[u.usuario_id]"><option value="">—</option>
+                  <select class="rol" [(ngModel)]="rolNuevo[u.usuario_id]"><option value="">—</option>
                     @for (r of roles; track r) { <option [value]="r">{{ nombre(r) }}</option> }</select>
                   @if (rolNuevo[u.usuario_id] === 'MEDICO' || rolNuevo[u.usuario_id] === 'LABORATORISTA') {
                     <input placeholder="Registro profesional" maxlength="30" [(ngModel)]="registro[u.usuario_id]" />
@@ -112,7 +114,7 @@ import { Mensajes, Modal } from '../core/ui';
 
     }
   `,
-  styles: `.clave { margin-top: 6px; } .mini { gap: 6px; flex-wrap: nowrap; } .mini input { width: 130px; } .badge { margin: 1px; }`,
+  styles: `select.rol { min-width: 150px; } .clave { margin-top: 6px; } .mini { gap: 6px; flex-wrap: nowrap; } .mini input { width: 130px; } .badge { margin: 1px; }`,
 })
 export class Usuarios implements OnInit {
   private readonly api = inject(Api);
@@ -123,6 +125,7 @@ export class Usuarios implements OnInit {
   protected readonly sucursales = signal<Laboratorio[]>([]);
   protected f = { q: '', rol: '', activo: '' };
   protected readonly error = signal('');
+  protected readonly verClave = signal(false);
   protected readonly nuevoUsuario = signal(false);
   protected readonly aviso = signal('');
   protected rolNuevo: Record<number, string> = {};
@@ -131,8 +134,18 @@ export class Usuarios implements OnInit {
   protected readonly buscandoCedula = signal(false);
   protected n = this.vacio();
 
+  /** Cédula con la que se autocompletó y campos que se llenaron con ella: si la cédula cambia, se borran. */
+  private cedulaAuto: string | null = null;
+  private camposAuto: string[] = [];
+
   async alCambiarCedula(valor: string) {
     const ci = (valor ?? '').trim();
+    if (this.cedulaAuto && ci !== this.cedulaAuto) {
+      const datos = this.n as Record<string, string>;
+      for (const k of this.camposAuto) datos[k] = k === 'sexo' ? 'F' : '';
+      this.cedulaAuto = null;
+      this.camposAuto = [];
+    }
     if (!/^\d{10}$/.test(ci)) return;
     this.buscandoCedula.set(true);
     try {
@@ -141,10 +154,11 @@ export class Usuarios implements OnInit {
         sexo?: string; telefono?: string; email?: string;
       }>(`/api/auth/cedula/${ci}`);
       if (this.n.cedula !== ci || !r.encontrado) return;
-      if (r.nombres) this.n.nombres = r.nombres;
-      if (r.apellidos) this.n.apellidos = r.apellidos;
-      if (r.fecha_nacimiento) this.n.fecha_nacimiento = r.fecha_nacimiento.slice(0, 10);
-      if (r.sexo && ['F', 'M', 'O'].includes(r.sexo)) this.n.sexo = r.sexo;
+      this.cedulaAuto = ci;
+      if (r.nombres) { this.n.nombres = r.nombres; this.camposAuto.push('nombres'); }
+      if (r.apellidos) { this.n.apellidos = r.apellidos; this.camposAuto.push('apellidos'); }
+      if (r.fecha_nacimiento) { this.n.fecha_nacimiento = r.fecha_nacimiento.slice(0, 10); this.camposAuto.push('fecha_nacimiento'); }
+      if (r.sexo && ['F', 'M', 'O'].includes(r.sexo)) { this.n.sexo = r.sexo; this.camposAuto.push('sexo'); }
       if (r.telefono && !this.n.telefono) this.n.telefono = r.telefono;
       if (r.email && !this.n.email) this.n.email = r.email;
     } catch {
@@ -202,8 +216,19 @@ export class Usuarios implements OnInit {
       `Usuario ${u.activo ? 'desactivado' : 'activado'}.`);
   }
 
+  /** Médico y laboratorista necesitan registro profesional (y especialidad o área) antes de enviar. */
+  private faltaProfesional(rol: string, registro?: string, area?: string): boolean {
+    if (rol !== 'MEDICO' && rol !== 'LABORATORISTA') return false;
+    if (!registro?.trim() || !area?.trim()) {
+      this.error.set(`Para el rol ${this.nombre(rol)} escriba el registro profesional y la ${rol === 'MEDICO' ? 'especialidad' : 'área'}.`);
+      return true;
+    }
+    return false;
+  }
+
   async asignar(u: UsuarioAdmin) {
     const rol = this.rolNuevo[u.usuario_id];
+    if (this.faltaProfesional(rol, this.registro[u.usuario_id], this.area[u.usuario_id])) return;
     await this.ejecutar(() => this.api.post(`/api/usuarios/${u.usuario_id}/roles`, {
       rol, registro_profesional: this.registro[u.usuario_id] || null, especialidad_o_area: this.area[u.usuario_id] || null,
     }), `Rol ${this.nombre(rol)} agregado a ${u.nombre}.`);
@@ -211,8 +236,9 @@ export class Usuarios implements OnInit {
   }
 
   async crear() {
+    if (this.faltaProfesional(this.n.rol, this.n.registro_profesional, this.n.especialidad_o_area)) return;
     if (!nacimientoValido(this.n.fecha_nacimiento)) {
-      this.error.set('La fecha de nacimiento debe estar entre 1900 y hoy.');
+      this.error.set('La fecha de nacimiento no puede ser futura ni de hace más de 120 años.');
       return;
     }
     await this.ejecutar(async () => {

@@ -88,12 +88,13 @@ def fecha(datos: dict, campo: str, requerido: bool = True) -> date | None:
 
 
 def nacimiento(datos: dict, campo: str = "fecha_nacimiento") -> date:
-    """Fecha de nacimiento real: desde 1900 y no en el futuro (máximo 120 años)."""
+    """Fecha de nacimiento real: no en el futuro y como máximo 120 años atrás (contados desde hoy)."""
     valor = fecha(datos, campo)
     hoy = date.today()
     if valor > hoy:
         raise ApiError("La fecha de nacimiento no puede ser futura.", 422, "FECHA_INVALIDA")
-    if valor < date(max(1900, hoy.year - 120), 1, 1):
+    minimo = hoy.replace(year=hoy.year - 120) if not (hoy.month == 2 and hoy.day == 29) else date(hoy.year - 120, 2, 28)
+    if valor < minimo:
         raise ApiError("La fecha de nacimiento no es válida (máximo 120 años).", 422, "FECHA_INVALIDA")
     return valor
 

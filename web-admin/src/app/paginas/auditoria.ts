@@ -97,7 +97,8 @@ export class Auditoria implements OnInit {
   protected readonly error = signal('');
   protected readonly aviso = signal('');
   // Por defecto, los últimos 7 días: la tabla de auditoría crece sin límite.
-  protected f = { desde: haceDias(7), hasta: hoyIso(), accion: '', usuario: '' };
+  // Sin tope por defecto: la base guarda en UTC y en la noche de Ecuador "hoy" ya es mañana allá.
+  protected f = { desde: haceDias(7), hasta: '', accion: '', usuario: '' };
   protected fc = { estado: '', q: '' };
   protected correoPrueba = '';
 

@@ -153,8 +153,11 @@ class _SelectorTurnoState extends State<SelectorTurno> {
 
 /// Sucursales de la empresa (y, si [conExternos], la opción de hacerse los exámenes en otro laboratorio).
 class SelectorSucursal extends StatefulWidget {
-  const SelectorSucursal({super.key, required this.alElegir, this.conExternos = false, this.inicial});
+  const SelectorSucursal({super.key, required this.alElegir, this.conExternos = false, this.inicial, this.sinSeleccion = false});
   final ValueChanged<Map<String, dynamic>> alElegir;
+
+  /// Cuando se elige otra opción fuera de la lista (otro laboratorio), ninguna queda marcada.
+  final bool sinSeleccion;
   final bool conExternos;
   final int? inicial;
 
@@ -183,14 +186,17 @@ class _SelectorSucursalState extends State<SelectorSucursal> {
 
   Widget _opcion(Map<String, dynamic> l) {
     final propio = l['propio'] == true;
-    final elegido = _elegido == l['laboratorio_id'];
+    final elegido = !widget.sinSeleccion && _elegido == l['laboratorio_id'];
     return Card(
-      color: elegido ? verde.withValues(alpha: .1) : null,
+      // Elegida: verde con texto blanco (alto contraste), igual que el médico elegido.
+      color: elegido ? verde : null,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12), side: BorderSide(color: elegido ? verde : Colors.grey.shade300)),
       child: ListTile(
         onTap: () => _elegir(l),
-        leading: Icon(propio ? Icons.local_hospital : Icons.apartment, color: propio ? verde : Colors.grey),
+        textColor: elegido ? Colors.white : null,
+        iconColor: elegido ? Colors.white : null,
+        leading: Icon(propio ? Icons.local_hospital : Icons.apartment, color: elegido ? Colors.white : propio ? verde : Colors.grey),
         title: Text(l['nombre'] as String),
         subtitle: Text(propio
             ? '${l['direccion'] ?? ''}${l['telefono'] != null ? ' · ${l['telefono']}' : ''}'
@@ -202,7 +208,7 @@ class _SelectorSucursalState extends State<SelectorSucursal> {
               icon: const Icon(Icons.map_outlined),
               onPressed: () => abrirEnlace(enlaceMapa(l['latitud'], l['longitud'])),
             ),
-          if (elegido) const Icon(Icons.check_circle, color: verde),
+          if (elegido) const Icon(Icons.check_circle, color: Colors.white),
         ]),
       ),
     );
@@ -389,6 +395,7 @@ final titularValido = RegExp(r'^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+( [A-Za-zÁ
 Future<String?> pedirTitular(BuildContext context) {
   final ctrl = TextEditingController(text: sesion.nombre);
   final ctrlCedula = TextEditingController();
+  String? autocompletado;
   final clave = GlobalKey<FormState>();
   return showDialog<String>(
     context: context,
@@ -407,6 +414,8 @@ Future<String?> pedirTitular(BuildContext context) {
               maxLength: 10,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (v) => (v ?? '').trim().isEmpty ? null : validarCedula(v),
               decoration: const InputDecoration(
                 labelText: 'Cédula del titular (opcional)',
                 helperText: 'Al escribir 10 dígitos se llena el nombre automáticamente',
@@ -414,12 +423,20 @@ Future<String?> pedirTitular(BuildContext context) {
               ),
               onChanged: (v) async {
                 final ci = v.trim();
+                // Si la cédula cambia después de autocompletar, el nombre ya no es de esa persona.
+                if (autocompletado != null && ci != autocompletado) {
+                  ctrl.clear();
+                  autocompletado = null;
+                }
                 if (!RegExp(r'^\d{10}$').hasMatch(ci)) return;
                 try {
                   final r = await api.get('/api/auth/cedula/$ci') as Map<String, dynamic>;
                   if (r['encontrado'] == true && ctrlCedula.text.trim() == ci) {
                     final nc = (r['nombre_completo'] as String? ?? '').replaceAll(RegExp(r'[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]'), '').trim();
-                    if (nc.isNotEmpty) ctrl.text = nc;
+                    if (nc.isNotEmpty) {
+                      ctrl.text = nc;
+                      autocompletado = ci;
+                    }
                   }
                 } catch (_) {}
               },

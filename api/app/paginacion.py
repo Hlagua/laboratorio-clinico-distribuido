@@ -8,7 +8,7 @@ Con ?pagina=N (&por_pagina=M) se devuelve
 La consulta usa OFFSET ... FETCH, que es SQL estándar: funciona igual en
 Azure SQL y en Supabase (PostgreSQL) durante la contingencia.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 from flask import jsonify, request
 
@@ -45,8 +45,9 @@ def rango_fechas(columna: str, condiciones: list, params: list):
             dia = date.fromisoformat(valor) + timedelta(days=extra)
         except ValueError:
             raise ApiError(f"El parámetro '{nombre}' debe tener formato AAAA-MM-DD.", 422, "TIPO_INVALIDO")
+        # Las fechas del filtro son de Ecuador (UTC-5) y la base guarda en UTC: el día local empieza a las 05:00 UTC.
         condiciones.append(f"{columna} {operador} ?")
-        params.append(dia)
+        params.append(datetime.combine(dia, time(5, 0)))
 
 
 def donde(condiciones: list) -> str:

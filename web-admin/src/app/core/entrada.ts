@@ -23,15 +23,23 @@ export class SoloNumeros {
   }
 }
 
-/** Fecha de nacimiento: entre 1900 y hoy (el calendario no deja elegir fuera de ese rango). */
-@Directive({ selector: 'input[type=date][nacimiento]', host: { min: '1900-01-01', '[max]': 'hoy' } })
+/** Hoy menos 120 años (AAAA-MM-DD): la fecha de nacimiento más antigua posible. */
+export function nacimientoMinimo(): string {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 120);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Fecha de nacimiento: entre hoy menos 120 años y hoy (el calendario no deja elegir fuera de ese rango). */
+@Directive({ selector: 'input[type=date][nacimiento]', host: { '[min]': 'minimo', '[max]': 'hoy' } })
 export class Nacimiento {
   protected readonly hoy = new Date().toISOString().slice(0, 10);
+  protected readonly minimo = nacimientoMinimo();
 }
 
 /** ¿La fecha (AAAA-MM-DD) es un nacimiento posible? */
 export function nacimientoValido(f: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= '1900-01-01' && f <= new Date().toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(f) && f >= nacimientoMinimo() && f <= new Date().toISOString().slice(0, 10);
 }
 
 /** Solo letras (con tildes), espacios y apóstrofo; hasta 50 caracteres (nombres y apellidos). */

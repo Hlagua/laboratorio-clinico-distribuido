@@ -48,6 +48,7 @@ interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: 
       }
 
       <form class="card" (ngSubmit)="guardarNota()">
+        <fieldset class="sin-borde" [disabled]="c.estado === 'ATENDIDA'">
         <div class="entre"><h2>Nota de la consulta</h2>
           @if (nota.updated_at) { <small class="muted">Guardada {{ fechaHora(nota.updated_at) }}</small> }</div>
         <div class="campo"><label for="nm">Motivo de la consulta</label>
@@ -59,6 +60,7 @@ interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: 
         <div class="campo"><label for="nd">Diagnóstico</label>
           <input id="nd" name="nd" maxlength="500" [(ngModel)]="nota.diagnostico" placeholder="Ej.: J06.9 Infección respiratoria aguda" /></div>
         <button type="submit" [disabled]="ocupado()">Guardar nota</button>
+      </fieldset>
       </form>
 
       <div class="card">
@@ -66,10 +68,11 @@ interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: 
         <p class="muted">Si no hacen falta exámenes (por ejemplo, una gripe), recete aquí mismo. La receta le llega al paciente
           por correo y queda como su tratamiento en el portal. Si ordena exámenes, también podrá recetar al ver los resultados.</p>
         @if (c.solicitud_id && ['PAGADA', 'COMPLETADA'].includes(c.solicitud_estado ?? '')) {
-          <app-receta [solicitudId]="c.solicitud_id" />
+          <app-receta [solicitudId]="c.solicitud_id" [soloLectura]="c.estado === 'ATENDIDA'" />
         } @else {
           <p class="alerta aviso">La receta se habilita cuando {{ c.origen === 'MEDICO' ? 'el control' : 'la consulta' }} está pagada.</p>
         }
+        @if (c.estado !== 'ATENDIDA') {
         <details class="trat">
           <summary>Tratamiento sin medicamentos (dieta, reposo, terapia…)</summary>
           <form (ngSubmit)="guardarTratamiento()">
@@ -81,6 +84,7 @@ interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: 
             </div>
           </form>
         </details>
+        }
       </div>
 
       <div class="dos">
@@ -117,6 +121,8 @@ interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: 
 
         <div class="card">
           <h2>Ordenar exámenes</h2>
+          @if (c.estado === 'ATENDIDA') { <p class="muted">La consulta ya está finalizada: no se pueden emitir más órdenes ni agendar desde aquí.</p> }
+          <fieldset class="sin-borde" [disabled]="c.estado === 'ATENDIDA'">
           <input type="search" placeholder="Buscar examen" [ngModel]="q()" (ngModelChange)="q.set($event)" class="buscar" />
           <div class="lista">
             @for (t of catalogoFiltrado(); track t.tipo_examen_id) {
@@ -137,11 +143,14 @@ interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: 
             <p class="ok-texto">Ordenada {{ o.codigo }}. El paciente recibió un correo para elegir sucursal, día y hora y pagarla;
               los resultados le llegarán a usted.</p>
           }
+          </fieldset>
         </div>
       </div>
 
       <div class="card">
         <h2>Agendar la cita de control</h2>
+        @if (c.estado === 'ATENDIDA') { <p class="muted">La consulta ya está finalizada: no se pueden emitir más órdenes ni agendar desde aquí.</p> }
+        <fieldset class="sin-borde" [disabled]="c.estado === 'ATENDIDA'">
         <p class="muted">En su agenda. El control se cobra como una consulta: el paciente lo paga desde el portal hasta 2 horas
           antes; si no, se cancela solo y el turno se libera.</p>
         @if (diasControl().length) {
@@ -169,9 +178,10 @@ interface Nota { motivo: string | null; sintomas: string | null; examen_fisico: 
           <p class="ok-texto">Control agendado para el {{ k.fecha }} a las {{ hora(k.hora_inicio) }} ({{ dinero(k.solicitud_total) }}).
             El paciente recibió un correo para pagarlo.</p>
         }
+        </fieldset>
       </div>
     } @else if (!error()) {
-      <p class="muted">Cargando…</p>
+      <p class="muted"><span class="cargando">Cargando…</span></p>
     }
   `,
   styles: `

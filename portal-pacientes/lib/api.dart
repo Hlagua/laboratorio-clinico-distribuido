@@ -133,14 +133,14 @@ class Api {
       throw ApiError((d['error'] as String?) ?? 'No se pudo generar el documento', r.statusCode);
     }
     final url = web.URL.createObjectURL(web.Blob([Uint8List.fromList(r.bodyBytes).toJS].toJS, web.BlobPropertyBag(type: tipo)));
-    if (nombre == null) {
-      web.window.open(url, '_blank');
-    } else {
-      (web.document.createElement('a') as web.HTMLAnchorElement)
-        ..href = url
-        ..download = nombre
-        ..click();
-    }
+    // Se descarga con su nombre: abrir una pestaña después de esperar la respuesta lo bloquea el navegador.
+    final partes = ruta.split('?').first.split('/').where((x) => x.isNotEmpty && x != 'api' && x != 'pdf').join('-');
+    final a = web.document.createElement('a') as web.HTMLAnchorElement
+      ..href = url
+      ..download = nombre ?? '${partes.isEmpty ? 'documento' : partes}.pdf';
+    web.document.body!.append(a);
+    a.click();
+    a.remove();
   }
 
   /// Redirige el navegador (Stripe Checkout).

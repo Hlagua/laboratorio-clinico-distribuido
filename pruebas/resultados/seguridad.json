@@ -62,7 +62,7 @@
   {
     "prueba": "limitador de login responde 429 ante ráfagas",
     "ok": true,
-    "detalle": "30x401, 10x429"
+    "detalle": "22x401, 18x429"
   },
   {
     "prueba": "SOAP con clave inválida -> Fault 401",

@@ -345,7 +345,8 @@ r = llamar("PUT", f"/api/recetas/solicitud/{SOLP}", "MEDICO", json={"items": [{"
 ok(r.status_code in (409, 422), "4o. no se receta sobre exámenes sin resultados", str(r.status_code))
 r = llamar("PUT", f"/api/recetas/solicitud/{SOLC}", "MEDICO", json={"items": []})
 ok(r.status_code == 422, "4p. receta sin medicamentos: 422", str(r.status_code))
-r = llamar("PUT", f"/api/recetas/solicitud/{SOLC}", "MEDICO", json={"items": [{"nombre": "Ibuprofeno 400 mg", "indicaciones": "cada 8 h"}]})
+r = llamar("PUT", f"/api/recetas/solicitud/{SOLC}", "MEDICO", json={"diagnostico": "J06.9 Infección respiratoria aguda",
+                                                                     "items": [{"nombre": "Ibuprofeno 400 mg", "indicaciones": "cada 8 h"}]})
 ok(r.status_code == 200, "4q. receta sobre la consulta pagada", str(r.status_code))
 rp = llamar("GET", f"/api/recetas/{js(r).get('receta_id')}/pdf", "PACIENTE")
 ok(rp.status_code == 200 and rp.content[:4] == b"%PDF", "4r. el paciente descarga su receta en PDF")

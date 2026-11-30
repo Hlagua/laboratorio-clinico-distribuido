@@ -63,11 +63,12 @@ import { Mensajes, Modal } from '../core/ui';
           disponible {{ dinero(p.monto - p.monto_reembolsado) }}
           @if (p.metodo === 'STRIPE') { · se devolverá a la tarjeta por Stripe }</p>
         <div class="fila">
-          <div class="campo"><label>Monto (USD)</label><input type="number" step="0.01" min="0.01" name="m" [(ngModel)]="monto" required /></div>
+          <div class="campo"><label>Monto (USD)</label><input type="number" step="0.01" min="0.01" [max]="disponible(p)" name="m" [(ngModel)]="monto" required />
+            <small class="muted">Máximo {{ dinero(disponible(p)) }}</small></div>
           <div class="campo" style="flex: 3"><label>Motivo</label><input name="mo" maxlength="300" [(ngModel)]="motivo" required /></div>
         </div>
         <div class="fila">
-          <button type="submit" class="peligro" [disabled]="!monto || !motivo">Emitir reembolso</button>
+          <button type="submit" class="peligro" [disabled]="!montoValido(p) || !motivo.trim()">Emitir reembolso</button>
           <button type="button" class="secundario" (click)="seleccionado.set(null)">Cancelar</button>
         </div>
       </form>
@@ -117,12 +118,26 @@ export class Pagos implements OnInit {
     this.motivo = '';
   }
 
+  protected disponible(p: { monto: number; monto_reembolsado: number }) {
+    return Math.round((Number(p.monto) - Number(p.monto_reembolsado)) * 100) / 100;
+  }
+
+  protected montoValido(p: { monto: number; monto_reembolsado: number }) {
+    const m = Number(this.monto);
+    return m > 0 && m <= this.disponible(p);
+  }
+
   async reembolsar() {
     const p = this.seleccionado()!;
+    if (!this.montoValido(p) || !this.motivo.trim()) {
+      this.error.set(`El monto debe ser mayor que 0 y hasta ${this.disponible(p)}, con un motivo.`);
+      return;
+    }
     if (!confirm(`¿Reembolsar USD ${this.monto} del pago #${p.pago_id}? Esta acción no se puede deshacer.`)) return;
-    await this.ejecutar(() => this.api.post(`/api/pagos/${p.pago_id}/reembolso`, { monto: this.monto, motivo: this.motivo }),
+    await this.ejecutar(() => this.api.post(`/api/pagos/${p.pago_id}/reembolso`, { monto: this.monto, motivo: this.motivo.trim() }),
       'Reembolso registrado.');
-    this.seleccionado.set(null);
+    // Si la API lo rechazó, el modal queda abierto con lo escrito para corregirlo.
+    if (!this.error()) this.seleccionado.set(null);
   }
 
   private async ejecutar(fn: () => Promise<unknown>, exito: string) {

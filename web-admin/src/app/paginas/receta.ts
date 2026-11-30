@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, mensajeError } from '../core/api';
@@ -156,10 +157,12 @@ const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').tri
 })
 export class RecetaPanel implements OnInit {
   readonly solicitudId = input.required<number>();
+  /** Con la consulta ya finalizada la receta se muestra, pero no se edita. */
+  readonly soloLectura = input(false);
   private readonly api = inject(Api);
   protected readonly auth = inject(AuthService);
   protected readonly fechaHora = fechaHora;
-  protected readonly esMedico = computed(() => this.auth.tiene('MEDICO'));
+  protected readonly esMedico = computed(() => this.auth.tiene('MEDICO') && !this.soloLectura());
 
   protected readonly vademecum = signal<Medicamento[]>([]);
   protected readonly sugerencia = signal<SugerenciaReceta | null>(null);
@@ -293,9 +296,24 @@ export class RecetaPanel implements OnInit {
       this.error.set(`Escriba el nombre del medicamento ${incompleta + 1}.`);
       return;
     }
+    if (!this.diagnostico.trim()) {
+      this.error.set('Escriba el diagnóstico de la receta.');
+      return;
+    }
+    const sinIndicaciones = this.filas().findIndex((f) => !(f.indicaciones?.trim() || f.dosis?.trim()));
+    if (sinIndicaciones >= 0) {
+      this.error.set(`Escriba cómo tomar el medicamento ${sinIndicaciones + 1}.`);
+      return;
+    }
+    await this.enviar(false);
+  }
+
+  /** Si el paciente es alérgico a un medicamento recetado, la API pide confirmación expresa del médico. */
+  private async enviar(confirmarAlergia: boolean) {
     this.guardando.set(true);
     try {
       const r = await this.api.put<Receta>(`/api/recetas/solicitud/${this.solicitudId()}`, {
+        confirmar_alergia: confirmarAlergia,
         diagnostico: this.diagnostico || null,
         indicaciones_generales: this.generales || null,
         items: this.filas().map((f) => ({
@@ -310,6 +328,14 @@ export class RecetaPanel implements OnInit {
       this.genSugerido.set(false);
       this.aviso.set('Receta guardada. El paciente la ve en su portal.');
     } catch (e) {
+      if (e instanceof HttpErrorResponse && e.error?.codigo === 'ALERGIA') {
+        this.guardando.set(false);
+        if (confirm(`${e.error.error}
+
+¿Recetarlo de todas formas? Quedará registrado.`)) await this.enviar(true);
+        else this.error.set('Receta no guardada: revise el medicamento por la alergia del paciente.');
+        return;
+      }
       this.error.set(mensajeError(e));
     } finally {
       this.guardando.set(false);

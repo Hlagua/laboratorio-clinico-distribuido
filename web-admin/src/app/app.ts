@@ -62,8 +62,10 @@ const MENU: Grupo[] = [
           <div class="marca">
             <span class="logo" aria-hidden="true">+</span>
             <div><strong>Laboratorio Clínico</strong><small>Portal de {{ portal[auth.rolActivo()!] }}</small></div>
+            <button type="button" class="hamburguesa" (click)="menuMovil.set(!menuMovil())" [attr.aria-expanded]="menuMovil()"
+                    aria-label="Abrir o cerrar el menú">{{ menuMovil() ? '×' : '☰' }}</button>
           </div>
-          <nav>
+          <nav [class.abierto]="menuMovil()">
             @for (g of menu(); track g.titulo) {
               @if (g.enlaces.length === 1) {
                 <a [routerLink]="g.enlaces[0].ruta" routerLinkActive="activo">{{ g.enlaces[0].texto }}</a>
@@ -166,15 +168,21 @@ const MENU: Grupo[] = [
     .opcion small { margin-left: auto; color: var(--gris); }
     .punto { width: 14px; height: 14px; border-radius: 50%; background: var(--verde); }
     .contingencia { background: var(--ambar-suave); color: var(--ambar); border-bottom: 1px solid #f0d68a; padding: 10px 24px; font-weight: 600; }
-    main { padding: 24px; max-width: 1200px; }
+    /* Usa el ancho de la pantalla (las tablas ya no se cortan) y deja espacio abajo para el botón de subir. */
+    main { padding: 24px 24px 120px; width: 100%; max-width: 1600px; box-sizing: border-box; }
+    .hamburguesa { display: none; margin-left: auto; background: none; border: 1px solid rgb(255 255 255 / 40%); color: #fff;
+                   font-size: 20px; line-height: 1; padding: 6px 10px; }
     @media (max-width: 860px) {
+      .hamburguesa { display: block; }
+      nav { display: none; }
+      nav.abierto { display: flex; }
       /* El menú arriba ocupa solo su alto; antes la fila se estiraba hasta llenar la pantalla. */
       .marco { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
       .lateral { position: static; height: auto; }
-      nav { flex-direction: row; flex-wrap: wrap; }
-      .grupo { width: auto; }
-      .sub { flex-direction: row; flex-wrap: wrap; margin: 0; border: 0; }
-      main { padding: 16px; }
+      main { padding: 16px 16px 120px; }
+      nav.abierto { flex-direction: column; }
+      .grupo { width: 100%; }
+      .sub { flex-direction: column; margin: 0 0 6px 10px; }
     }
   `,
 })
@@ -191,9 +199,13 @@ export class App {
   /** Botón para volver arriba cuando la pantalla tiene mucho contenido. */
   protected readonly abajo = signal(false);
 
+  /** En el celular el menú se abre con el botón ☰ y se cierra al elegir una página. */
+  protected readonly menuMovil = signal(false);
+
   constructor() {
     // Se abre solo el submenú de la página actual.
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {
+      this.menuMovil.set(false);
       const url = (e as NavigationEnd).urlAfterRedirects;
       const grupo = MENU.find((g) => g.enlaces.length > 1 && g.enlaces.some((x) => url.startsWith(x.ruta)));
       if (grupo) this.abiertos.update((a) => new Set(a).add(grupo.titulo));

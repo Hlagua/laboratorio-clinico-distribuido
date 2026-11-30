@@ -155,3 +155,21 @@ class Cargando<T> extends StatelessWidget {
         },
       );
 }
+
+
+/// Cédula ecuatoriana: 10 dígitos, provincia (01–24), tercer dígito menor a 6 y dígito verificador.
+/// Devuelve el mensaje de error o null si es válida (la misma regla que la API).
+String? validarCedula(String? v) {
+  final c = (v ?? '').trim();
+  if (!RegExp(r'^\d{10}$').hasMatch(c)) return 'La cédula tiene 10 dígitos';
+  final provincia = int.parse(c.substring(0, 2));
+  if (provincia < 1 || provincia > 24 || int.parse(c[2]) >= 6) return 'Cédula no válida';
+  const coef = [2, 1, 2, 1, 2, 1, 2, 1, 2];
+  var suma = 0;
+  for (var i = 0; i < 9; i++) {
+    var p = int.parse(c[i]) * coef[i];
+    if (p > 9) p -= 9;
+    suma += p;
+  }
+  return (10 - suma % 10) % 10 == int.parse(c[9]) ? null : 'Cédula no válida (dígito verificador)';
+}

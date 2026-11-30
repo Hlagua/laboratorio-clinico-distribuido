@@ -10,7 +10,7 @@ import { Sugerencias } from './sugerencias';
 import { Mensajes } from '../core/ui';
 
 /** Valor que el laboratorista escribe por parámetro (número o texto cualitativo). */
-interface Captura { parametro: Parametro; valor: string }
+interface Captura { parametro: Parametro; valor: string | number | null }
 
 @Component({
   selector: 'app-solicitud-detalle',
@@ -116,7 +116,9 @@ interface Captura { parametro: Parametro; valor: string }
             <span [class]="claseEstado(ex.estado)">{{ textoEstado(ex.estado) }}</span>
           </div>
 
-          @if (ex.resultado_id) {
+          @if (ex.estado === 'ANULADO') {
+            <p class="muted">Examen anulado: no se procesa ni se cobra.</p>
+          } @else if (ex.resultado_id) {
             <div class="tabla-scroll">
               <table>
                 <thead><tr><th>Parámetro</th><th class="num">Resultado</th><th>Unidad</th><th>Referencia</th><th>Indicador</th></tr></thead>
@@ -132,8 +134,8 @@ interface Captura { parametro: Parametro; valor: string }
                 </tbody>
               </table>
             </div>
-            <p class="muted">Registrado por {{ ex.laboratorista }} el {{ fechaHora(ex.fecha_resultado) }}.
-              @if (ex.observaciones_laboratorio) { Nota: {{ ex.observaciones_laboratorio }} }</p>
+            <p class="muted">Registrado por {{ ex.laboratorista }} el {{ fechaHora(ex.fecha_resultado) }}
+              @if (ex.observaciones_laboratorio) { · Nota: <span class="nota">{{ ex.observaciones_laboratorio }}</span> }</p>
             @for (o of ex.observaciones_medicas; track o.observacion_id) {
               <div class="obs"><strong>{{ o.medico }}</strong> <small class="muted">{{ fechaHora(o.created_at) }}</small><br />{{ o.texto }}</div>
             }
@@ -157,8 +159,13 @@ interface Captura { parametro: Parametro; valor: string }
                       @for (c of capturas[ex.detalle_id]; track c.parametro.parametro_id) {
                         <tr>
                           <td>{{ c.parametro.nombre }}</td>
-                          <td><input [name]="'v' + c.parametro.parametro_id" maxlength="200" [(ngModel)]="c.valor" required
-                                     [placeholder]="c.parametro.valor_ref_texto ? 'texto' : 'número'" /></td>
+                          <td>@if (c.parametro.valor_ref_texto && c.parametro.valor_ref_min === null) {
+                                <input [name]="'v' + c.parametro.parametro_id" maxlength="60" [(ngModel)]="c.valor" required
+                                       [placeholder]="'p. ej. ' + c.parametro.valor_ref_texto" />
+                              } @else {
+                                <input type="number" step="any" min="0" [max]="tope(c.parametro)" [name]="'v' + c.parametro.parametro_id"
+                                       [(ngModel)]="c.valor" required placeholder="número" />
+                              }</td>
                           <td>{{ c.parametro.unidad }}</td>
                           <td>{{ rango(c.parametro.valor_ref_min, c.parametro.valor_ref_max, c.parametro.valor_ref_texto) }}</td>
                         </tr>
@@ -184,7 +191,7 @@ interface Captura { parametro: Parametro; valor: string }
         }
       }
     } @else if (!error()) {
-      <p class="muted">Cargando…</p>
+      <p class="muted"><span class="cargando">Cargando…</span></p>
     }
   `,
   styles: `
@@ -393,13 +400,27 @@ export class SolicitudDetalle implements OnInit, OnDestroy {
     await this.accion(() => this.api.post(`/api/solicitudes/detalle/${ex.detalle_id}/muestra`), 'Toma de muestra registrada.');
   }
 
+  /** Valor máximo posible de un parámetro numérico (igual que en la API). */
+  protected tope(p: { valor_ref_max: number | null }) {
+    return Math.max(Number(p.valor_ref_max ?? 0) * 50, 100);
+  }
+
   async guardarResultado(ex: ExamenSolicitado) {
-    const valores = (this.capturas[ex.detalle_id] ?? []).map((c) => {
-      const num = Number(c.valor.replace(',', '.'));
-      return c.parametro.valor_ref_texto || Number.isNaN(num)
-        ? { parametro_id: c.parametro.parametro_id, texto: c.valor.trim() }
-        : { parametro_id: c.parametro.parametro_id, valor: num };
-    });
+    this.error.set('');
+    const valores: { parametro_id: number; valor?: number; texto?: string }[] = [];
+    for (const c of this.capturas[ex.detalle_id] ?? []) {
+      const p = c.parametro;
+      if (p.valor_ref_texto && p.valor_ref_min === null) {
+        valores.push({ parametro_id: p.parametro_id, texto: String(c.valor ?? '').trim() });
+        continue;
+      }
+      const num = Number(String(c.valor ?? '').replace(',', '.'));
+      if (String(c.valor ?? '').trim() === '' || Number.isNaN(num) || num < 0 || num > this.tope(p)) {
+        this.error.set(`El valor de ${p.nombre} debe ser un número entre 0 y ${this.tope(p)}.`);
+        return;
+      }
+      valores.push({ parametro_id: p.parametro_id, valor: num });
+    }
     this.guardando.set(true);
     await this.accion(() => this.api.post('/api/resultados', {
       detalle_id: ex.detalle_id, valores, observaciones: this.notas[ex.detalle_id] || null,

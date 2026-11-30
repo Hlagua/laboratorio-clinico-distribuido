@@ -106,8 +106,18 @@ export class NuevaSolicitud implements OnInit {
   protected readonly buscandoCedula = signal(false);
   protected np = { cedula: '', nombres: '', apellidos: '', fecha_nacimiento: '', sexo: 'F', telefono: '', email: '', direccion: '' };
 
+  /** Cédula con la que se autocompletó y campos que se llenaron con ella: si la cédula cambia, se borran. */
+  private cedulaAuto: string | null = null;
+  private camposAuto: string[] = [];
+
   async alCambiarCedula(valor: string) {
     const ci = (valor ?? '').trim();
+    if (this.cedulaAuto && ci !== this.cedulaAuto) {
+      const datos = this.np as Record<string, string>;
+      for (const k of this.camposAuto) datos[k] = k === 'sexo' ? 'F' : '';
+      this.cedulaAuto = null;
+      this.camposAuto = [];
+    }
     if (!/^\d{10}$/.test(ci)) return;
     this.buscandoCedula.set(true);
     try {
@@ -116,13 +126,14 @@ export class NuevaSolicitud implements OnInit {
         sexo?: string; telefono?: string; direccion?: string; email?: string;
       }>(`/api/auth/cedula/${ci}`);
       if (this.np.cedula !== ci || !r.encontrado) return;
-      if (r.nombres) this.np.nombres = r.nombres;
-      if (r.apellidos) this.np.apellidos = r.apellidos;
-      if (r.fecha_nacimiento) this.np.fecha_nacimiento = r.fecha_nacimiento.slice(0, 10);
-      if (r.sexo && ['F', 'M', 'O'].includes(r.sexo)) this.np.sexo = r.sexo;
-      if (r.telefono) this.np.telefono = r.telefono;
-      if (r.email) this.np.email = r.email;
-      if (r.direccion) this.np.direccion = r.direccion;
+      this.cedulaAuto = ci;
+      if (r.nombres) { this.np.nombres = r.nombres; this.camposAuto.push('nombres'); }
+      if (r.apellidos) { this.np.apellidos = r.apellidos; this.camposAuto.push('apellidos'); }
+      if (r.fecha_nacimiento) { this.np.fecha_nacimiento = r.fecha_nacimiento.slice(0, 10); this.camposAuto.push('fecha_nacimiento'); }
+      if (r.sexo && ['F', 'M', 'O'].includes(r.sexo)) { this.np.sexo = r.sexo; this.camposAuto.push('sexo'); }
+      if (r.telefono) { this.np.telefono = r.telefono; this.camposAuto.push('telefono'); }
+      if (r.email) { this.np.email = r.email; this.camposAuto.push('email'); }
+      if (r.direccion) { this.np.direccion = r.direccion; this.camposAuto.push('direccion'); }
     } catch {
     } finally {
       this.buscandoCedula.set(false);
@@ -132,7 +143,7 @@ export class NuevaSolicitud implements OnInit {
   async registrar() {
     this.error.set('');
     if (!nacimientoValido(this.np.fecha_nacimiento)) {
-      this.error.set('La fecha de nacimiento debe estar entre 1900 y hoy.');
+      this.error.set('La fecha de nacimiento no puede ser futura ni de hace más de 120 años.');
       return;
     }
     try {

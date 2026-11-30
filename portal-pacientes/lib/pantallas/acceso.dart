@@ -73,8 +73,24 @@ class _AccesoState extends State<Acceso> {
   bool _buscandoCedula = false;
   String _ultimaCedula = '';
 
+  // Cédula con la que se autocompletó el formulario: si cambia, se borra lo que se llenó con ella.
+  String? _cedulaAutocompletada;
+  final _autocompletados = <String>{};
+
+  void _limpiarAutocompletado() {
+    for (final k in _autocompletados) {
+      _c[k]!.clear();
+    }
+    _autocompletados.clear();
+    _cedulaAutocompletada = null;
+    _nacimiento = null;
+    _sexo = 'F';
+  }
+
   Future<void> _alCambiarCedula(String valor) async {
     final ci = valor.trim();
+    if (_cedulaAutocompletada != null && ci != _cedulaAutocompletada) setState(_limpiarAutocompletado);
+    if (ci != _ultimaCedula && ci.length < 10) _ultimaCedula = '';
     if (!RegExp(r'^\d{10}$').hasMatch(ci) || ci == _ultimaCedula) return;
     _ultimaCedula = ci;
     setState(() => _buscandoCedula = true);
@@ -82,10 +98,17 @@ class _AccesoState extends State<Acceso> {
       final r = await api.get('/api/auth/cedula/$ci') as Map<String, dynamic>;
       if (!mounted || _c['cedula']!.text.trim() != ci) return;
       if (r['encontrado'] == true) {
+        _cedulaAutocompletada = ci;
         final nom = (r['nombres'] as String? ?? '').trim();
         final ape = (r['apellidos'] as String? ?? '').trim();
-        if (nom.isNotEmpty) _c['nombres']!.text = nom;
-        if (ape.isNotEmpty) _c['apellidos']!.text = ape;
+        if (nom.isNotEmpty) {
+          _autocompletados.add('nombres');
+          _c['nombres']!.text = nom;
+        }
+        if (ape.isNotEmpty) {
+          _autocompletados.add('apellidos');
+          _c['apellidos']!.text = ape;
+        }
         final fn = r['fecha_nacimiento'] as String?;
         if (fn != null && fn.length >= 10) {
           final dt = DateTime.tryParse(fn.substring(0, 10));
@@ -94,11 +117,20 @@ class _AccesoState extends State<Acceso> {
         final sx = r['sexo'] as String?;
         if (sx != null && ['F', 'M', 'O'].contains(sx)) setState(() => _sexo = sx);
         final tel = (r['telefono'] as String? ?? '').trim();
-        if (tel.isNotEmpty) _c['telefono']!.text = tel;
+        if (tel.isNotEmpty) {
+          _autocompletados.add('telefono');
+          _c['telefono']!.text = tel;
+        }
         final dir = (r['direccion'] as String? ?? '').trim();
-        if (dir.isNotEmpty) _c['direccion']!.text = dir;
+        if (dir.isNotEmpty) {
+          _autocompletados.add('direccion');
+          _c['direccion']!.text = dir;
+        }
         final em = (r['email'] as String? ?? '').trim();
-        if (em.isNotEmpty && _c['email']!.text.trim().isEmpty) _c['email']!.text = em;
+        if (em.isNotEmpty && _c['email']!.text.trim().isEmpty) {
+          _autocompletados.add('email');
+          _c['email']!.text = em;
+        }
       }
     } catch (_) {
     } finally {
@@ -108,6 +140,10 @@ class _AccesoState extends State<Acceso> {
 
   Future<void> _enviar() async {
     if (!_form.currentState!.validate()) return;
+    if (widget.registro && _nacimiento == null) {
+      mostrarMensaje(context, 'Elija su fecha de nacimiento.', error: true);
+      return;
+    }
     setState(() => _enviando = true);
     try {
       final email = _c['email']!.text.trim().toLowerCase();
@@ -145,13 +181,19 @@ class _AccesoState extends State<Acceso> {
   }
 
   /// Botón × que vacía el campo (para corregir de una vez un correo o una clave mal escritos).
-  Widget _borrar(String campo) => IconButton(
-        tooltip: 'Borrar',
-        icon: const Icon(Icons.close, size: 18),
-        onPressed: () {
-          _c[campo]!.clear();
-          _foco[campo]!.requestFocus();
-        },
+  /// La X para borrar aparece solo cuando el campo tiene texto.
+  Widget _borrar(String campo) => ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _c[campo]!,
+        builder: (_, valor, _) => valor.text.isEmpty
+            ? const SizedBox.shrink()
+            : IconButton(
+                tooltip: 'Borrar',
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () {
+                  _c[campo]!.clear();
+                  _foco[campo]!.requestFocus();
+                },
+              ),
       );
 
   String? _requerido(String? v) => (v == null || v.trim().isEmpty) ? 'Obligatorio' : null;
@@ -159,23 +201,13 @@ class _AccesoState extends State<Acceso> {
   /// Misma regla que la API: al menos 8 caracteres, con letras y números.
   String? _clave(String? v) {
     final c = v ?? '';
+    if (c.contains(RegExp(r'\s'))) return 'Sin espacios';
     if (c.length < 8) return 'Mínimo 8 caracteres';
     if (!RegExp(r'[A-Za-zÁÉÍÓÚÑáéíóúñ]').hasMatch(c) || !RegExp(r'\d').hasMatch(c)) return 'Use letras y números';
     return null;
   }
 
-  String? _cedula(String? v) {
-    final c = (v ?? '').trim();
-    if (!RegExp(r'^\d{10}$').hasMatch(c)) return 'La cédula tiene 10 dígitos';
-    final coef = [2, 1, 2, 1, 2, 1, 2, 1, 2];
-    var suma = 0;
-    for (var i = 0; i < 9; i++) {
-      var p = int.parse(c[i]) * coef[i];
-      if (p > 9) p -= 9;
-      suma += p;
-    }
-    return (10 - suma % 10) % 10 == int.parse(c[9]) ? null : 'Cédula no válida';
-  }
+  String? _cedula(String? v) => validarCedula(v);
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +278,7 @@ class _AccesoState extends State<Acceso> {
                             builder: (estado) => InkWell(
                               onTap: () async {
                                 final d = await showDatePicker(
-                                  context: context, initialDate: DateTime(1995), firstDate: DateTime(1900), lastDate: DateTime.now());
+                                  context: context, initialDate: DateTime(1995), firstDate: DateTime(DateTime.now().year - 120, DateTime.now().month, DateTime.now().day), lastDate: DateTime.now());
                                 if (d != null) setState(() => _nacimiento = d);
                               },
                               child: InputDecorator(
@@ -302,7 +334,7 @@ class _AccesoState extends State<Acceso> {
                       controller: _c['password'],
                       decoration: InputDecoration(
                         labelText: 'Contraseña',
-                        helperText: reg ? 'Mínimo 8 caracteres con letras y números' : null,
+                        helperText: reg ? 'Al menos 8 caracteres, con letras y números (ej.: clave2026)' : null,
                         suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
                           _borrar('password'),
                           IconButton(

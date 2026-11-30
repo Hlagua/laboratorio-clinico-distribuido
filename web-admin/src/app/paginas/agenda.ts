@@ -25,7 +25,7 @@ import { Mensajes } from '../core/ui';
         </p></div>
       <div class="fila">
         <div class="campo"><label for="f">Fecha</label>
-          <input id="f" type="date" [(ngModel)]="fecha" (change)="cargar()" /></div>
+          <input id="f" type="date" [ngModel]="fecha" (ngModelChange)="cambiarFecha($event)" /></div>
       </div>
     </div>
     <app-mensajes [error]="error" [aviso]="aviso" />
@@ -84,6 +84,13 @@ export class Agenda implements OnInit {
   protected readonly aviso = signal('');
 
   ngOnInit() {
+    this.cargar();
+  }
+
+  /** Solo con una fecha completa (al escribirla a mano pasa un momento vacía). */
+  protected cambiarFecha(f: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f ?? '')) return;
+    this.fecha = f;
     this.cargar();
   }
 

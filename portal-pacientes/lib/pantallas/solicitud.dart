@@ -190,7 +190,11 @@ class _Examen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final valores = (ex['valores'] as List).cast<Map<String, dynamic>>();
-    final obs = (ex['observaciones_medicas'] as List).cast<Map<String, dynamic>>();
+    // Cada observación una sola vez (si se guardó dos veces el mismo texto, no se repite en pantalla).
+    final vistas = <String>{};
+    final obs = (ex['observaciones_medicas'] as List).cast<Map<String, dynamic>>()
+        .where((o) => vistas.add('${o['medico']}|${o['texto']}'))
+        .toList();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -199,7 +203,9 @@ class _Examen extends StatelessWidget {
             Expanded(child: Text(ex['examen'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
             Etiqueta(ex['estado'] as String?),
           ]),
-          if (valores.isEmpty)
+          if (ex['estado'] == 'ANULADO')
+            const Padding(padding: EdgeInsets.only(top: 8), child: Text('Examen anulado: no se procesa ni se cobra.', style: TextStyle(color: Colors.grey)))
+          else if (valores.isEmpty)
             const Padding(padding: EdgeInsets.only(top: 8), child: Text('Resultado pendiente.', style: TextStyle(color: Colors.grey)))
           else ...[
             const SizedBox(height: 8),
@@ -433,7 +439,7 @@ class ResumenPedido extends StatelessWidget {
             _fila(e['examen'] as String, dinero(e['precio_unitario'])),
         if (s['cita_id'] != null && !consulta) _fila('Cita para la toma de muestras', 'sin costo'),
         const Divider(),
-        _fila(consulta ? 'Subtotal (consulta, sin IVA)' : 'Subtotal ($n examen${n == 1 ? '' : 'es'}, sin IVA)', dinero(s['subtotal'])),
+        _fila(consulta ? 'Subtotal (consulta, sin IVA)' : 'Subtotal ($n ${n == 1 ? 'examen' : 'exámenes'}, sin IVA)', dinero(s['subtotal'])),
         _fila('IVA ${s['iva_porcentaje']} %', dinero(s['iva'])),
         const Divider(),
         _fila('Total del pedido', dinero(s['total']), fuerte: true, tam: 18),
@@ -585,6 +591,7 @@ class _DondeYCuandoState extends State<DondeYCuando> {
           SelectorSucursal(
             conExternos: widget.conExternos,
             inicial: widget.sucursal,
+            sinSeleccion: _otro,
             alElegir: (l) => setState(() {
               _lab = l;
               _franja = null;

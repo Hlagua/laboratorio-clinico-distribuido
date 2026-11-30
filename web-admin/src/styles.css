@@ -101,3 +101,18 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Botón que abre el formulario en un modal (arriba de las tablas). */
 .barra-acciones { display: flex; justify-content: flex-end; gap: 8px; margin: 0 0 10px; }
+
+/* Botones de las filas de filtros: de su tamaño, no estirados a lo ancho de la columna. */
+.fila > button, .campo > button { width: auto; align-self: flex-end; }
+.fila > .campo:has(> button:only-child) { flex: 0 0 auto; }
+/* Formulario de solo lectura (consulta ya finalizada). */
+fieldset.sin-borde { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset[disabled] input, fieldset[disabled] textarea { background: var(--fondo); color: var(--gris); }
+/* Indicador de carga (en vez de solo el texto "Cargando…"). */
+.cargando { display: inline-flex; align-items: center; gap: 8px; color: var(--gris); }
+.cargando::before { content: ""; width: 16px; height: 16px; border: 2px solid var(--borde); border-top-color: var(--verde);
+                    border-radius: 50%; animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* Textos largos sin espacios (notas, observaciones) no desbordan la página. */
+td, .card p, .card small, .nota, .aviso p { overflow-wrap: anywhere; word-break: break-word; }

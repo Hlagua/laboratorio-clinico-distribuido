@@ -1,5 +1,6 @@
 """Servicio de exámenes y resultados: catálogo, solicitudes, resultados y PDF."""
 import json
+import re
 import logging
 
 from flask import Blueprint, Response, jsonify, request
@@ -23,7 +24,7 @@ SELECT s.solicitud_id, s.codigo, s.estado, s.total, s.observaciones, s.created_a
        (SELECT COUNT(*) FROM {e}.solicitud_detalle sd WHERE sd.solicitud_id = s.solicitud_id
         AND sd.estado = 'RESULTADO_LISTO') AS examenes_listos,
        pa.paciente_id, p.cedula, CONCAT(p.nombres, ' ', p.apellidos) AS paciente,
-       s.medico_id, CONCAT(pm.nombres, ' ', pm.apellidos) AS medico,
+       s.medico_id, CASE WHEN s.medico_id IS NULL THEN NULL ELSE CONCAT(pm.nombres, ' ', pm.apellidos) END AS medico,
        (SELECT STRING_AGG(t.nombre, ', ') FROM {e}.solicitud_detalle sd
         JOIN {e}.tipo_examen t ON t.tipo_examen_id = sd.tipo_examen_id WHERE sd.solicitud_id = s.solicitud_id) AS examenes_resumen
 FROM {e}.solicitud_examen s
@@ -321,6 +322,7 @@ def registrar_resultado():
         if not isinstance(v, dict) or not isinstance(v.get("parametro_id"), int) or (v.get("valor") is None and not v.get("texto")):
             raise ApiError("Cada valor requiere parametro_id y 'valor' numérico o 'texto'.", 422, "TIPO_INVALIDO")
     detalle_id = entero(d, "detalle_id")
+    _validar_valores(detalle_id, valores)
     resultado_id = db.ejecutar_sp(
         "sp_registrar_resultado", "resultado_id", detalle_id=detalle_id,
         laboratorista_id=perfil("laboratorista_id"), valores=json.dumps(valores),
@@ -337,6 +339,32 @@ def registrar_resultado():
         log.warning('{"evento":"base_conocimiento_error","detalle_id":%s,"error":"%s"}', detalle_id, str(e).replace('"', "'")[:200])
     _avisar_medico(detalle_id)
     return jsonify(resultado_id=resultado_id, sugerencias_nuevas=sugerencias), 201
+
+
+def _validar_valores(detalle_id: int, valores: list[dict]):
+    """Cada valor según su parámetro: los numéricos solo con un número posible (no "120abc", no negativos,
+    no 999999 de glucosa); los de texto, solo con palabras. Así un error de tipeo no queda como "normal"."""
+    params = {p["parametro_id"]: p for p in db.leer("""
+        SELECT pm.parametro_id, pm.nombre, pm.valor_ref_min, pm.valor_ref_max, pm.valor_ref_texto
+        FROM {e}.solicitud_detalle d JOIN {e}.parametro_examen pm ON pm.tipo_examen_id = d.tipo_examen_id
+        WHERE d.detalle_id = ?""", detalle_id)}
+    for v in valores:
+        p = params.get(v["parametro_id"])
+        if not p:
+            continue                         # el procedimiento rechaza el parámetro que no es del examen
+        cualitativo = p["valor_ref_texto"] is not None and p["valor_ref_min"] is None and p["valor_ref_max"] is None
+        if cualitativo:
+            t = v.get("texto") if isinstance(v.get("texto"), str) else None
+            if not t or not re.fullmatch(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{2,60}", t.strip()):
+                raise ApiError(f"'{p['nombre']}' debe ser un texto (por ejemplo, {p['valor_ref_texto']}).", 422, "VALOR_INVALIDO")
+            continue
+        valor = v.get("valor")
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or v.get("texto") is not None:
+            raise ApiError(f"'{p['nombre']}' debe ser un número.", 422, "VALOR_INVALIDO")
+        tope = max(float(p["valor_ref_max"] or 0) * 50, 100)
+        if not (valor == valor) or valor < 0 or valor > tope:          # NaN, negativo o fuera de lo posible
+            raise ApiError(f"El valor de '{p['nombre']}' ({valor}) no es posible: debe estar entre 0 y {tope:g}.",
+                           422, "VALOR_INVALIDO")
 
 
 def _avisar_medico(detalle_id: int):

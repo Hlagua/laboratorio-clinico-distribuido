@@ -118,13 +118,15 @@ class _ReservarCitaState extends State<ReservarCita> {
               constructor: (lista) => Column(children: [
                 for (final m in lista.cast<Map<String, dynamic>>())
                   Card(
-                    color: _medico?['medico_id'] == m['medico_id'] ? verde.withValues(alpha: .1) : null,
+                    color: _medico?['medico_id'] == m['medico_id'] ? verde : null,
                     child: ListTile(
-                      leading: const Icon(Icons.person, color: verde),
+                      textColor: _medico?['medico_id'] == m['medico_id'] ? Colors.white : null,
+                      iconColor: _medico?['medico_id'] == m['medico_id'] ? Colors.white : verde,
+                      leading: const Icon(Icons.person),
                       title: Text('Dr(a). ${m['nombre']}'),
                       subtitle: Text('${m['especialidad']} · consulta ${dinero(m['precio_consulta'])} · '
                           '${m['turnos_libres']} turno${m['turnos_libres'] == 1 ? '' : 's'} libres'),
-                      trailing: _medico?['medico_id'] == m['medico_id'] ? const Icon(Icons.check_circle, color: verde) : null,
+                      trailing: _medico?['medico_id'] == m['medico_id'] ? const Icon(Icons.check_circle) : null,
                       enabled: (m['turnos_libres'] as int) > 0,
                       onTap: () => setState(() {
                         _medico = m;

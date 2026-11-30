@@ -381,7 +381,8 @@ class _Flecha extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: IconButton.outlined(
-          style: IconButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+          style: IconButton.styleFrom(
+              foregroundColor: Colors.white, backgroundColor: Colors.black.withValues(alpha: .35), side: const BorderSide(color: Colors.white70)),
           onPressed: alTocar,
           icon: Icon(icono, size: 28),
         ),
