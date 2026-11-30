@@ -190,6 +190,9 @@ def leer(sql: str, *params, contingencia: bool = True) -> list[dict]:
             break
         except pyodbc.Error as e:
             if not es_error_conexion(e):
+                error = desde_sql(e)
+                if error:
+                    raise error from e
                 raise
             _descartar_azure()
             if intento == 2:

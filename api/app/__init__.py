@@ -75,6 +75,11 @@ def create_app() -> Flask:
     def _http_error(e: HTTPException):
         return jsonify(error=e.description, codigo=e.name.upper().replace(" ", "_"), instancia=config.INSTANCIA), e.code
 
+    @app.errorhandler(OverflowError)
+    def _desbordado(e: OverflowError):
+        # Un número que no cabe en la base (por ejemplo, un id de 25 dígitos en la URL).
+        return jsonify(error="Algún número está fuera de rango.", codigo="DATO_INVALIDO", instancia=config.INSTANCIA), 422
+
     @app.errorhandler(Exception)
     def _error_interno(e: Exception):
         log.exception("error no controlado en %s %s", request.method, request.path)

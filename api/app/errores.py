@@ -55,6 +55,10 @@ def desde_sql(e: pyodbc.Error) -> ApiError | None:
         mensaje = _PATRON_MENSAJE.search(texto)
         return ApiError(mensaje.group(1).strip() if mensaje else "Operación rechazada.",
                         _HTTP_POR_CODIGO.get(codigo, 400), f"NEGOCIO_{codigo}")
+    # Datos que SQL Server no puede convertir (número fuera de rango, fecha inválida, texto muy largo):
+    # es un error del pedido, no del servidor.
+    if isinstance(e, pyodbc.DataError) or any(f"({n})" in texto for n in (220, 241, 242, 248, 8115, 8152, 2628)):
+        return ApiError("Algún dato no tiene un valor válido (fuera de rango o con formato incorrecto).", 422, "DATO_INVALIDO")
     if isinstance(e, pyodbc.IntegrityError):
         if "2627" in texto or "2601" in texto:
             return ApiError("Ya existe un registro con esos datos.", 409, "DUPLICADO")

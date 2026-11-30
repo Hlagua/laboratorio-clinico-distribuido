@@ -340,7 +340,8 @@ def cancelar(cita_id: int):
                 reembolsar_pago(p["pago_id"], monto, f"Cita cancelada con anticipación ({porcentaje}% de devolución)")
                 devuelto += monto
     db.ejecutar_sp("sp_cancelar_cita", cita_id=cita_id, usuario_id=usuario_actual()["usuario_id"])
-    mensaje = f"Cita cancelada. Se le devolverán USD {devuelto:.2f} a su tarjeta." if devuelto else "Cita cancelada."
+    mensaje = (f"Cita cancelada. Se le devolverán USD {devuelto:.2f} por el mismo medio con el que pagó."
+               if devuelto else "Cita cancelada.")
     return jsonify(mensaje=mensaje, cita_id=cita_id, reembolso=float(devuelto))
 
 

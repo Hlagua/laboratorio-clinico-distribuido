@@ -46,13 +46,17 @@ def correo(datos: dict, campo: str = "email", requerido: bool = True) -> str | N
     return valor.lower()
 
 
+MAX_ENTERO = 2_147_483_647
+
+
 def entero(datos: dict, campo: str, requerido: bool = True) -> int | None:
     valor = datos.get(campo)
     if valor is None:
         if requerido:
             raise ApiError(f"El campo '{campo}' es obligatorio.", 422, "CAMPO_REQUERIDO")
         return None
-    if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
+    # Tope de un INT de SQL Server: un número enorme no llega a la base (antes daba error 500).
+    if isinstance(valor, bool) or not isinstance(valor, int) or not 0 < valor <= MAX_ENTERO:
         raise ApiError(f"El campo '{campo}' debe ser un entero positivo.", 422, "TIPO_INVALIDO")
     return valor
 
@@ -67,6 +71,9 @@ def decimal(datos: dict, campo: str, requerido: bool = True) -> Decimal | None:
         numero = Decimal(str(valor))
     except InvalidOperation:
         raise ApiError(f"El campo '{campo}' debe ser numérico.", 422, "TIPO_INVALIDO")
+    # Sin NaN, infinito ni montos absurdos (no caben en DECIMAL(10,2)).
+    if isinstance(valor, bool) or not numero.is_finite() or abs(numero) >= Decimal("100000000"):
+        raise ApiError(f"El campo '{campo}' debe ser un número válido.", 422, "TIPO_INVALIDO")
     return numero
 
 
@@ -104,8 +111,9 @@ def cedula(valor: str) -> str:
 
 def lista_enteros(datos: dict, campo: str) -> list[int]:
     valor = datos.get(campo)
-    if not isinstance(valor, list) or not valor or not all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in valor):
-        raise ApiError(f"El campo '{campo}' debe ser una lista de enteros positivos.", 422, "TIPO_INVALIDO")
+    if (not isinstance(valor, list) or not valor or len(valor) > 50
+            or not all(isinstance(x, int) and not isinstance(x, bool) and 0 < x <= MAX_ENTERO for x in valor)):
+        raise ApiError(f"El campo '{campo}' debe ser una lista de enteros positivos (máximo 50).", 422, "TIPO_INVALIDO")
     return valor
 
 
