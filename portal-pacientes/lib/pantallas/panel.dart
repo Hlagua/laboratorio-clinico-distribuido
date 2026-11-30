@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../comun.dart';
@@ -472,7 +473,7 @@ class _ListaState extends State<_Lista> {
           return ListaConSubir(izquierda: true, padding: const EdgeInsets.fromLTRB(12, 12, 12, 90), children: [
             TextField(
               controller: _buscar,
-              inputFormatters: [sinEmojis],
+              inputFormatters: [sinEmojis, LengthLimitingTextInputFormatter(80)],
               decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar por código, examen, fecha o estado'),
               onChanged: (_) => setState(() => _pagina = 0),
             ),

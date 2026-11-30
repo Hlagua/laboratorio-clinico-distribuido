@@ -200,7 +200,7 @@ def prueba():
 
 
 # A qué rol va cada tipo de aviso (lo que no está aquí es para el paciente).
-ROL_POR_TIPO = {"RESULTADO_MEDICO": "MEDICO"}
+ROL_POR_TIPO = {"RESULTADO_MEDICO": "MEDICO", "RESULTADO_EXTERNO": "LABORATORISTA"}
 # Adónde lleva cada aviso al tocarlo: a la solicitud de su código o a la lista de citas.
 _A_CITAS = {"CITA_RESERVADA", "CITA_REPROGRAMADA", "CITA_CANCELADA"}
 

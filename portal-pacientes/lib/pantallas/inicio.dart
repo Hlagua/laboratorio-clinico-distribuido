@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../comun.dart';
 import '../main.dart';
@@ -193,7 +194,7 @@ class _InicioState extends State<Inicio> {
       ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: TextField(
-          inputFormatters: [sinEmojis],
+          inputFormatters: [sinEmojis, LengthLimitingTextInputFormatter(80)],
           decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search), hintText: 'Buscar examen', filled: true, fillColor: Colors.white),
           onChanged: (v) => setState(() => _buscar = v),

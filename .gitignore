@@ -29,3 +29,6 @@ portal-pacientes/build/
 
 # ---- Enunciado del docente (material del curso, no se publica) ----
 PROYECTO FINAL INTEGRADOR.pdf
+
+# PDF que genera la prueba del flujo completo (llevan el correo del paciente de prueba)
+pruebas/resultados/flujo_completo_SOL-*.pdf

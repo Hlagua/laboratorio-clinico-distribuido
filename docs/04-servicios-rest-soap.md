@@ -163,6 +163,32 @@ Las operaciones solo **encolan** el correo en la tabla `notificacion`, así que 
 | GET | `/health` | Sonda para Nginx y el Azure Load Balancer. Responde `200` mientras la API esté viva, también en contingencia: `{instancia, modo}` |
 | GET | `/api/estado` | Disponibilidad de Azure SQL y Supabase vista desde la instancia |
 
+### Agregados en las revisiones del 19 al 29 de noviembre
+| Método | Ruta | Rol | C | Descripción |
+|---|---|---|---|---|
+| GET | `/api/auth/cedula/<cédula o RUC>` | público / personal | ✔ | Autocompletar: el **personal** (laboratorista, médico, administrador) recibe los datos de la base y, si no existe, los del catastro del SRI; **sin sesión o paciente**, solo el SRI (información pública). Valida el dígito verificador antes de ir al SRI, guarda las respuestas 1 h y limita a 15 consultas por minuto por IP sin sesión de personal (429) |
+| GET | `/api/citas/dias-libres?medico_id=&laboratorio_id=` | público | ✔ | Días con horarios libres en los próximos 90 días `[{fecha, libres}]` (marca el calendario) |
+| GET | `/api/citas/franjas?...&laboratorio_id=` | público | ✔ | Igual que antes, filtrando los turnos de una sucursal; `dias` hasta 92 |
+| GET | `/api/citas/<id>/cancelacion` | PACIENTE, ADMIN | | Qué pasa si se cancela: `{puede, reembolso, pagado, porcentaje, motivo}` (80 % con 24 h o más; si no, solo reagendar; el administrador devuelve el 100 %) |
+| DELETE | `/api/citas/<id>` | PACIENTE, ADMIN | | Cancela; si estaba pagada, devuelve por Stripe lo anunciado y anula el cobro |
+| POST | `/api/citas/<id>/reprogramar` | PACIENTE, ADMIN | | `{franja_id}` hasta 90 días, mismo médico o misma sucursal |
+| POST | `/api/citas/control` | MEDICO | | `{paciente_id, franja_id, motivo, cita_origen_id}`: el control **se cobra** (pendiente de pago hasta 2 h antes) |
+| GET / PUT | `/api/citas/<id>/nota` | MEDICO (de la cita) | | Nota de la consulta `{motivo, sintomas, examen_fisico, diagnostico}` |
+| POST | `/api/citas/horario` | MEDICO, ADMIN | | Además del rango por días de la semana, `{fechas: [...], bloques}` para fechas sueltas |
+| POST | `/api/citas/horario/quitar` | MEDICO, ADMIN | | `{fechas}` o `{desde, hasta}`: quita los turnos **libres** de esos días |
+| POST | `/api/citas/franjas` | ADMIN | | Turnos de toma de muestras de una sucursal (`laboratorio_id`) |
+| POST | `/api/solicitudes` | PACIENTE, MEDICO, LABORATORISTA | | Acepta `franja_id` (sucursal, fecha y hora en el mismo paso), `otro_nombre` (laboratorio que no está en la lista), `consulta_cita_id` (médico); aplica los descuentos |
+| PUT | `/api/solicitudes/<id>/turno` | PACIENTE, LABORATORISTA, ADMIN | | `{franja_id}`: sucursal, fecha y hora para exámenes ya ordenados |
+| PUT | `/api/solicitudes/<id>/laboratorio` | PACIENTE, MEDICO, LABORATORISTA, ADMIN | | `{laboratorio_id}` de la lista u `{otro_nombre}` |
+| POST | `/api/solicitudes/<id>/resultado-externo` | PACIENTE, MEDICO, LABORATORISTA, ADMIN | | PDF externo en MongoDB; propone los valores (por líneas, con alias y conversión de unidades) y avisa a los laboratoristas |
+| GET / POST / PUT / PATCH | `/api/laboratorios[/<id>]` | público (GET) / ADMIN | ✔ | Sucursales (con latitud y longitud) y laboratorios externos |
+| GET / POST / PATCH | `/api/descuentos[/<id>]` | público (GET) / ADMIN | ✔ | Descuentos por sucursal, examen y fechas (1 % a 90 %) |
+| PUT | `/api/usuarios/<id>/sucursal` | ADMIN | | Sucursal en la que trabaja un laboratorista |
+| POST | `/api/pagos/checkout` | PACIENTE | | Acepta `titular` (solo letras y un espacio entre palabras) |
+| GET | `/api/notificaciones/mias` | autenticado | | Solo los avisos del rol activo; cada uno con `rol` y `enlace` (a su solicitud o a las citas) |
+
+Errores de datos: un número fuera de rango, una fecha imposible o un texto demasiado largo responden **422** (`DATO_INVALIDO`), no 500.
+
 ## 3. Servicio SOAP
 
 - **WSDL:** `GET https://<dominio>/soap?wsdl`. Es SOAP 1.1, estilo document/literal, con espacio de nombres `urn:labclinico:resultados`.

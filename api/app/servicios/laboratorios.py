@@ -385,6 +385,14 @@ def subir_resultado_externo(solicitud_id: int):
     })
     db.ejecutar_sp("sp_auditar", usuario_id=usuario_actual()["usuario_id"], rol_actuante=rol_actual(),
                    accion="SUBIR_RESULTADO_EXTERNO", entidad="solicitud_examen", entidad_id=str(solicitud_id))
+    # El laboratorio se entera de que hay un resultado externo por transcribir (aviso en su campana y correo).
+    if rol_actual() == "PACIENTE":
+        from .notificaciones import encolar
+        for l in db.leer("SELECT l.persona_id FROM {e}.laboratorista l JOIN {e}.usuario u ON u.persona_id = l.persona_id "
+                         "WHERE l.activo = ? AND u.activo = ?", True, True, contingencia=False):
+            encolar(l["persona_id"], "RESULTADO_EXTERNO", f"Resultado externo por revisar - {s['codigo']}",
+                    f"El paciente subió el PDF de {s['laboratorio']} para la solicitud {s['codigo']} "
+                    f"({len(valores)} valores leídos). Revíselo y regístrelo en el sistema.")
     return jsonify(documento_id=str(r.inserted_id), valores=valores, texto_leido=bool(texto_pdf.strip())), 201
 
 

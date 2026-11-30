@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../comun.dart';
 import '../main.dart';
@@ -321,7 +322,7 @@ class _NuevaSolicitudState extends State<NuevaSolicitud> {
               Expanded(
                 child: ListView(padding: const EdgeInsets.all(12), children: [
                   TextField(
-                    inputFormatters: [sinEmojis],
+                    inputFormatters: [sinEmojis, LengthLimitingTextInputFormatter(80)],
                     decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar examen o categoría'),
                     onChanged: (v) => setState(() {
                       _buscar = v.trim().toLowerCase();
