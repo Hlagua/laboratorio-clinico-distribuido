@@ -22,7 +22,6 @@ web-admin/dist/
 portal-pacientes/build/
 
 # ---- Herramientas locales ----
-.claude/
 .vscode/
 .idea/
 *.log

@@ -254,6 +254,14 @@ powershell -ExecutionPolicy Bypass -File pruebas\monitor_balanceo.ps1 -Segundos 
 ```
 Qué debe verse (en ≤ 15 s): Azure SQL bloqueada → `modo: contingencia`, `lee_desde: supabase` y escrituras 503; Supabase bloqueada → `supabase: caída` y todo sigue normal; MongoDB bloqueada → `mongo: caída` y todo sigue normal (la réplica se pone al día al restaurar). Al terminar: `sudo iptables -S DOCKER-USER` debe mostrar solo `-N DOCKER-USER`.
 
+### 6.3.2 Verificar MongoDB Atlas
+MongoDB no es la base de contingencia (esa es Supabase): guarda la auditoría, las notificaciones, los documentos de resultados y pagos, y los PDF de laboratorios externos, copiados desde Azure SQL por el sincronizador. Atlas no permite la IP del PC, así que se revisa desde una VM:
+```powershell
+$utf8 = New-Object System.Text.UTF8Encoding $false; [Console]::OutputEncoding = $utf8; $OutputEncoding = $utf8
+Get-Content pruebas\estado_mongo.py -Raw | ssh -i $HOME\.ssh\lab_clinico_vms azureuser@68.211.136.29 "docker exec -i -e PYTHONIOENCODING=utf-8 api1 python -"
+```
+Muestra la conexión, los documentos por colección, hasta qué versión de Azure SQL se copió, el último lote del sincronizador, las últimas acciones de auditoría y, si Azure SQL responde, la comparación Azure SQL vs Mongo (auditoría, notificaciones, pagos y resultados). Demo: ingresar al sistema y volver a correrlo: en segundos aparece un `LOGIN` nuevo copiado a Mongo. También en Atlas: Database → Browse Collections → base `laboratorio`.
+
 ### 6.4 Apagar el sincronizador (dentro de la VM)
 ```powershell
 docker stop sync-vm1

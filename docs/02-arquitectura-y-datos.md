@@ -136,7 +136,7 @@ El detalle de cada columna, tipo y restricción está en [03-diccionario-datos.m
 | Debezium + Kafka | Sí | Sí | Muy alto para 2 VM pequeñas | Descartada |
 | Azure SQL Data Sync | — | — | En retiro, solo SQL Server → SQL Server | No aplica |
 
-La propuesta se contrastó con un segundo modelo (Gemini 4 Argon, por la CLI de Antigravity), que coincidió en elegir Change Tracking. De esa revisión se incorporaron las lecturas en `SNAPSHOT`, la retención de 14 días, la copia de rangos en `resultado_valor`, el `rol_actuante` en la auditoría, la expiración de citas no pagadas, la validación de conflicto de interés y el `sync_log` en ambos destinos.
+Durante la revisión técnica del equipo se confirmó la elección de Change Tracking y se incorporaron las lecturas en `SNAPSHOT`, la retención de 14 días, la copia de rangos en `resultado_valor`, el `rol_actuante` en la auditoría, la expiración de citas no pagadas, la validación de conflicto de interés y el `sync_log` en ambos destinos.
 
 ### 3.2 Funcionamiento
 

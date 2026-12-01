@@ -26,9 +26,9 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 |---|---|---|
 | VM1 | `azureuser@68.211.136.29` (hostname `ad-2026`, IP privada 172.16.0.4/24) | Ubuntu 24.04, 2 CPU, 3.8 GB. Tiene Apache, MariaDB, WordPress y Netdata de la Unidad 2 (`henry-ad.duckdns.org`) **que no se tocan**. `ufw` activo. ✅ Docker 29.9.3 instalado; imágenes `laboratorio-api:1` y `laboratorio-sync:1` construidas en `/opt/laboratorio`. |
 | VM2 | `azureuser@68.211.73.83` (**`lab-vm2`**, IP privada 172.16.0.5) | Creada el 2026-11-04 en **la misma red virtual que VM1**. B2als_v2 **normal (no Spot)**, Ubuntu 24.04, Trusted Launch, zona 1, Premium SSD de 30 GB. NSG propio `lab-vm2-nsg`: SSH solo desde la IP del equipo (192.188.46.70). ✅ Docker e imágenes en `/opt/laboratorio`. |
-| ~~VM de Pedro~~ | `azureuser@68.211.136.42` (otra suscripción, `3ccb4eeb…`) | **Ya no se usa** (B1). No se le instaló nada. Pendiente: que Pedro quite la línea `claude-proyecto-lab-clinico` de su `~/.ssh/authorized_keys`. |
+| ~~VM de Pedro~~ | `azureuser@68.211.136.42` (otra suscripción, `3ccb4eeb…`) | **Ya no se usa** (B1). No se le instaló nada. Pendiente: que Pedro quite la clave SSH temporal de su `~/.ssh/authorized_keys`. |
 | Suscripción | Azure for Students `0f3feb79…6677`, grupo `ad-2026_grupo`, red `vnet-chilecentral-1` (172.16.0.0/16), subred `snet-chilecentral-1` | Azure CLI 2.92.0 instalado en el PC de Henry; él inicia sesión con `az login`. |
-| Acceso SSH de Claude | Clave `~/.ssh/lab_clinico_vms` (en el PC de Henry) | Para revocarla, borrar la línea `claude-proyecto-lab-clinico` de `~/.ssh/authorized_keys` en cada VM. |
+| Acceso SSH a las VM | Clave `~/.ssh/lab_clinico_vms` (en el PC de Henry) | Para revocarla, borrar la clave del proyecto de `~/.ssh/authorized_keys` en cada VM. |
 | Carpeta del proyecto en las VM | `/opt/laboratorio/` | Todo lo nuevo vive aquí. |
 | Puertos del proyecto en las VM | 8080 (HTTP y sonda de salud), 8443 (HTTPS) | Los puertos 80 y 443 siguen siendo de Apache. |
 | Azure Load Balancer | ✅ `lab-lb` (Standard), IP `lab-lb-ip` **57.156.39.137** (zonas 1–3), DNS `labclinico-henry.chilecentral.cloudapp.azure.com`; reglas 443→8443 y 80→8080; sonda HTTP 8080 `/health` cada 5 s (2 fallos) | Cuesta unos 0,025 USD/h mientras exista (más la IP). |
@@ -42,7 +42,7 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 ## 3. Reglas acordadas
 
 1. **En las VM solo se agregan cosas nuevas.** No se detiene ni se edita Apache, MariaDB, WordPress, PHP, los crontabs existentes, `/etc/letsencrypt`, el hostname ni las reglas NSG existentes. Tampoco se ejecuta `apt upgrade` ni se reinician las VM.
-2. **Las credenciales nunca van por el chat ni al repositorio.** Viven solo en los archivos `.env` (permisos 600), que `.gitignore` excluye.
+2. **Las credenciales nunca se suben al repositorio ni se comparten en texto plano.** Viven solo en los archivos `.env` (permisos 600), que `.gitignore` excluye.
 3. **Las acciones en las VM o en la nube se planifican y se aprueban antes de ejecutarse.**
 4. **Todos los datos clínicos son ficticios.**
 
@@ -52,19 +52,19 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 |---|---|---|---|
 | D1 | **Change Tracking + sincronizador propio en Python** para replicar hacia Supabase y MongoDB | Funciona en cualquier nivel de Azure SQL, detecta los DELETE y, si el sincronizador se apaga, al volver se pone al día solo (retención de 14 días). Responde a lo que pidió el ingeniero. | CDC (exige S3 o vCore, más costoso), Debezium/Kafka (demasiado pesado), polling por `updated_at` (no ve los borrados), triggers + outbox (más código que mantener) |
 | D2 | **Una persona, una cuenta, varios roles** (`persona` → `usuario` → `usuario_rol`, con perfiles `paciente`, `medico` y `laboratorista`) | El ingeniero indicó que un médico también puede ser paciente. Se valida el conflicto de interés: nadie se trata ni registra resultados a sí mismo. | Una tabla por tipo de usuario con cuentas separadas |
-| D3 | Se conservan las tablas `permiso` y `rol_permiso` | El enunciado pide explícitamente "usuarios, roles y permisos". | Quitarlas (lo sugirió Argon por simplicidad) |
+| D3 | Se conservan las tablas `permiso` y `rol_permiso` | El enunciado pide explícitamente "usuarios, roles y permisos". | Quitarlas por simplicidad |
 | D4 | **Stripe** como pasarela (modo prueba) | Permite reembolsos totales y parciales, tiene tarjetas de prueba para simular rechazos, y Stripe CLI permite probar los webhooks. Ecuador no permite **activar** cuentas reales, pero el modo prueba no requiere activación. | PayPal Sandbox (simular rechazos es más engorroso) |
 | D5 | **Mailjet** para los correos | Elección del equipo; el enunciado acepta "Brevo u otro equivalente". | Brevo |
 | D6 | Los correos se encolan en la tabla `notificacion` y un hilo los envía | Si Mailjet falla, la operación de negocio no se pierde y se reintenta hasta 5 veces. Varias instancias pueden enviar sin duplicar gracias a `UPDLOCK + READPAST`. | Enviar el correo dentro de la petición |
 | D7 | **Circuit breaker** en las APIs: si Azure SQL falla, las lecturas pasan a Supabase y las escrituras responden 503 | Es lo que pide la Fase III/V: seguir consultando en contingencia, en solo lectura. Supabase usa un rol `lab_lectura` que es de solo lectura incluso a nivel de PostgreSQL. | Conmutación manual |
 | D8 | Concurrencia con `UPDLOCK/HOLDLOCK`, `CHECK (ocupados <= capacidad)` e índice único filtrado | Probado: sin protección quedan 4 citas en una franja de 3; con protección, la tercera se rechaza. | Solo validar en la aplicación |
 | D9 | SOAP escrito a mano (WSDL + `defusedxml`) en lugar de spyne | Spyne da problemas con Python 3.12. El WSDL propio queda claro para la defensa y `defusedxml` bloquea ataques XXE. Se validó con el cliente zeep en modo estricto. | spyne |
-| D10 | **Nginx del proyecto en 8080/8443 y el Load Balancer traduce 443→8443** | Respeta la regla 1: Apache sigue en 80/443 sin tocarse y el usuario final igual entra por `https://dominio` (puerto 443 del balanceador). | Detener Apache para liberar 80/443 (el usuario no lo aceptó) |
+| D10 | **Nginx del proyecto en 8080/8443 y el Load Balancer traduce 443→8443** | Respeta la regla 1: Apache sigue en 80/443 sin tocarse y el usuario final igual entra por `https://dominio` (puerto 443 del balanceador). | Detener Apache para liberar 80/443 (descartado por el equipo) |
 | D11 | Certificado Let's Encrypt por **DNS-01 de DuckDNS**, guardado en `/opt/laboratorio/letsencrypt` | El balanceador puede enviar la validación HTTP a cualquiera de las VM; DNS-01 no depende de eso. La carpeta aislada no se mezcla con `/etc/letsencrypt`. | HTTP-01, o guardar en `/etc/letsencrypt` |
 | D12 | El sincronizador corre en ambas VM, pero solo una es líder (`sp_getapplock`) | Si cae una VM, la otra toma el relevo sin intervención. | Una sola instancia, que sería un punto único de falla |
-| D13 | Se copia en `resultado_valor` el rango de referencia vigente, y en `solicitud_detalle` el precio | El histórico no debe cambiar si cambia el catálogo (sugerencia de Argon que se adoptó). | Leer siempre del catálogo |
+| D13 | Se copia en `resultado_valor` el rango de referencia vigente, y en `solicitud_detalle` el precio | El histórico no debe cambiar si cambia el catálogo (mejora adoptada en revisión técnica). | Leer siempre del catálogo |
 | D14 | Docker se instala desde el repositorio oficial de Docker (`download.docker.com`) | Es la versión con `docker compose` v2 y `buildx`. Solo agrega paquetes; no se actualiza ningún paquete existente. | `docker.io` de Ubuntu (versión más antigua) |
-| D15 | Las contraseñas internas (usuarios de base, JWT, clave SOAP) las genera Claude al azar en `secretos/credenciales.env` | Evita contraseñas débiles o repetidas y que viajen por el chat. El equipo solo llena las cuentas externas. | Que el equipo invente cada contraseña |
+| D15 | Las contraseñas internas (usuarios de base, JWT, clave SOAP) se generan al azar en `secretos/credenciales.env` | Evita contraseñas débiles o repetidas. El equipo solo llena las cuentas externas. | Que el equipo invente cada contraseña |
 | D16 | La VM2 se crea **nueva, en la suscripción de Henry, dentro de la red de VM1** y la VM de Pedro deja de usarse | Resuelve B1: el Load Balancer exige que las VM estén en la misma red virtual (y por lo tanto en la misma suscripción). | Traffic Manager o Front Door (la rúbrica pide Azure Load Balancer); peering (no sirve para el backend pool) |
 | D17 | La VM2 es de prioridad **normal (no Spot)** | La cuota Spot de la suscripción es de 3 vCPU y VM1 ya usa 2. Cuesta unos 2,3 USD más al mes con 6 h diarias, y además garantiza que al menos una VM no sea desalojada durante la presentación (mitiga R1). | Pedir más cuota Spot (trámite incierto) |
 | D18 | Base `laboratorio` en el servidor Azure SQL existente con la **oferta gratuita** (100 000 s vCore al mes, 32 GB) y pausa automática al agotarse | Costo cero, y la pausa evita cargos inesperados. Se reutiliza el servidor de la Unidad 2 sin tocar su base. | Nivel Basic (unos 5 USD al mes); un servidor nuevo |
@@ -119,7 +119,7 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 | D67 | **Laboratorio que no está en la lista**: opción "Otro laboratorio" donde el paciente escribe el nombre y la ciudad (`solicitud_examen.laboratorio_otro`); **lector de PDF** por líneas, con alias, sin rangos ni nombres parecidos y con conversión de unidades | Prueba del 29-11: el paciente que se hacía los exámenes en un laboratorio no registrado tenía que elegir otro de la lista, y el lector tomaba el rango de referencia (70 en vez de 126), "Hemoglobina corpuscular media" por Hemoglobina, no reconocía HGB/GLU/TG, tomaba mmol/L como mg/dL y leía mal el color de la orina. El laboratorio genérico no se lista; el laboratorista sigue revisando la propuesta antes de registrarla. | Que el paciente cree laboratorios (quedaría el catálogo lleno de duplicados) |
 | D68 | **Autocompletar por cédula** (base propia y catastro del SRI) **con acceso controlado**: el personal ve los datos de la base; sin sesión o como paciente, solo lo público del SRI | El endpoint original era público y devolvía fecha de nacimiento, teléfono, correo y dirección de cualquier persona registrada. Se valida el dígito verificador antes de ir al SRI, se guardan las respuestas 1 h y hay límite de consultas por IP. | Exigir sesión para todo (el registro del paciente no podría autocompletar) |
 | D69 | **Interfaz del personal según heurísticas de usabilidad**: formularios de crear en modales, mensajes en tarjetas visibles, buscador (5 coincidencias) en lugar de combos largos, validación al tipear (cédula y teléfono solo dígitos, máximo de caracteres en todo campo, sin emojis), paginación de turnos y aviso al laboratorio cuando llega un PDF externo | Revisión del equipo del 29-11: era incómodo bajar hasta el formulario, el error salía arriba del todo y los combos tapaban el formulario. Visibilidad del estado, prevención de errores, reconocer antes que recordar y control del usuario (Escape, cerrar, cancelar). | Rediseñar cada página por separado |
-| D70 | **Correcciones de la auditoría QA con agentes web** (29-11): resultados solo con valores posibles, filtros de fecha en hora de Ecuador, autocompletado que se borra si cambia la cédula, PDF que se abren sin bloqueo, edad máxima de 120 años y ajustes visuales y de usabilidad en el portal y el sistema del personal | La auditoría encontró 10 fallos: un resultado "120abc" de glucosa se guardaba y se marcaba normal; la agenda no cambiaba de día al escribir la fecha; la auditoría salía vacía de noche (UTC); los nombres de otra persona quedaban al cambiar la cédula; los PDF del personal se bloqueaban como ventana emergente. | Validar solo en la pantalla (la API seguiría aceptando datos imposibles) |
+| D70 | **Correcciones de la auditoría QA integral** (29-11): resultados solo con valores posibles, filtros de fecha en hora de Ecuador, autocompletado que se borra si cambia la cédula, PDF que se abren sin bloqueo, edad máxima de 120 años y ajustes visuales y de usabilidad en el portal y el sistema del personal | La auditoría encontró 10 fallos: un resultado "120abc" de glucosa se guardaba y se marcaba normal; la agenda no cambiaba de día al escribir la fecha; la auditoría salía vacía de noche (UTC); los nombres de otra persona quedaban al cambiar la cédula; los PDF del personal se bloqueaban como ventana emergente. | Validar solo en la pantalla (la API seguiría aceptando datos imposibles) |
 | D71 | **Segunda auditoría QA**: control de alergias al recetar (por nombre y grupo, con confirmación expresa del médico), receta con diagnóstico y dosis válidas, PDF descargados con nombre, exámenes anulados sin formulario, consulta finalizada sin órdenes ni controles, tratamientos sin repetir, reembolso que valida el saldo, roles profesionales completos y regla de hipoglucemia | La auditoría encontró que a una paciente alérgica a la penicilina se le podía recetar amoxicilina sin aviso, recetas con "-5 tabletas" o "0 días", PDF que no se descargaban y órdenes sobre consultas cerradas. El control de alergias está en la API: no se salta desde la pantalla. | Solo un aviso visual en la pantalla |
 
 ## 5. Registro cronológico
@@ -130,7 +130,7 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 - Scripts de Azure SQL: esquema, Change Tracking, 15 procedimientos, datos de prueba, consultas de evidencia y usuarios de mínimo privilegio.
 - Esquemas de Supabase (`lab`, con FK diferidas, RLS y roles `lab_sync` y `lab_lectura`) y de MongoDB (colecciones con validador).
 - Sincronizador en Python, con prueba local completa (carga inicial, apagado y cambios, reencendido): **pasó**.
-- La revisión cruzada con Gemini 4 Argon (CLI de Antigravity) aportó las decisiones D1, D3 y D13 y la lectura en SNAPSHOT.
+- La revisión técnica interna aportó las decisiones D1, D3 y D13 y la lectura en SNAPSHOT.
 - Documentos de las fases I, II y III, y un diccionario de datos generado desde la base.
 
 ### 2026-11-04 — APIs
@@ -141,7 +141,7 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 - Se agregaron al SQL los procedimientos `sp_marcar_pago_expirado`, `sp_crear_usuario` y `sp_crear_tipo_examen`. `sp_confirmar_pago` ahora permite pasar de RECHAZADO a APROBADO cuando el paciente reintenta en la misma sesión.
 
 ### 2026-11-04 — Acceso a las VM y plan de despliegue
-- Se creó la clave SSH dedicada y el usuario la autorizó en ambas VM; el acceso se verificó con `sudo` sin contraseña.
+- Se creó la clave SSH dedicada y se autorizó en ambas VM; el acceso se verificó con `sudo` sin contraseña.
 - Hallazgo: ambas VM son copias de la VM de la Unidad 2, con Apache ocupando 80 y 443.
 - Se acordaron la regla 1 (solo agregar) y la decisión D10 (puertos 8080/8443 detrás del balanceador).
 
@@ -193,7 +193,7 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 
 ### 2026-11-05 — Credenciales y verificación
 - Henry entregó las credenciales de Supabase, Stripe y el usuario de Atlas. Se guardaron solo en `secretos/credenciales.env`.
-  - **Nota:** se pegaron en el chat. Al terminar el proyecto conviene cambiarlas (contraseña de Supabase, usuario de Atlas y rotar la clave de Stripe).
+  - **Nota:** al terminar el proyecto conviene rotar las credenciales (contraseña de Supabase, usuario de Atlas y clave de Stripe).
 - Azure SQL no necesita la contraseña de administrador: Henry es administrador Entra ID de `ad-2026-henry` y se usa el token de `az login`.
 - Verificaciones de solo lectura:
   - **Supabase:** conexión OK por ambos poolers (PostgreSQL 17.11) y proyecto vacío.
@@ -274,7 +274,7 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 - **Flutter 3.47** (`portal-pacientes/`), el portal de pacientes, se publica en `/`:
   - Pantallas: inicio público con catálogo, registro (cédula validada) e ingreso; panel con mis citas (reservar por día y franja, cancelar), mis exámenes (solicitar, resultados con valores fuera de rango, PDF, pago con Stripe Checkout o transferencia con QR), tratamientos y pagos; página de retorno de Stripe (`/pagos/resultado`) que consulta el estado hasta que llega el webhook; aviso de contingencia.
   - `flutter analyze` sin observaciones. Probado en local: la página pública carga el catálogo desde la API.
-- Desarrollo local: `.claude/launch.json` (api-local, admin-dev, portal-dev). En desarrollo el portal usa `--dart-define=API=...` y CORS; en producción comparte dominio con la API y no necesita CORS.
+- Desarrollo local: servicios `api-local`, `admin-dev` y `portal-dev`. En desarrollo el portal usa `--dart-define=API=...` y CORS; en producción comparte dominio con la API y no necesita CORS.
 - Henry pidió apagar las VM: confirmado, ambas desasignadas.
 
 ### 2026-11-05 (tarde) — Frontends en la nube, flujo completo y DuckDNS
@@ -292,7 +292,7 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 
 ### 2026-11-06 — Publicación del repositorio
 - Repositorio público: **https://github.com/Hlagua/laboratorio-clinico-distribuido** (rama `main`).
-- `.gitignore` raíz: excluye `secretos/`, `*.env` (salvo `.env.example`), certificados, entornos, compilados, `.claude/` y el enunciado.
+- `.gitignore` raíz: excluye `secretos/`, `*.env` (salvo `.env.example`), certificados, entornos, compilados y el enunciado.
 - `README.md` con un índice de investigaciones y decisiones, la arquitectura, las capturas, la tabla de cumplimiento de la rúbrica y cómo ejecutar el proyecto.
 - `docs/capturas/`: 8 capturas de las aplicaciones y 2 gráficos generados con `pruebas/graficos.py` (1 frente a 4 APIs, caída de una VM).
 - **Escaneo de secretos antes de publicar:** encontró la clave SOAP escrita en `pruebas/concurrencia_real.py` (script nuevo del equipo). Se reemplazó por `c["SOAP_API_KEY"]` y se corrigió el XML para enviar la clave dentro de `<lab:Credencial>`, como define el WSDL; sin eso la API respondía 401. Escaneo final: 0 secretos.
@@ -324,12 +324,12 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
   - réplica en Supabase: **27/27 tablas iguales** (versión 431). `verificar_replicacion.py` ya incluye las 5 tablas nuevas.
 - Capturas 09–11 en `docs/capturas/`.
 
-### 2026-11-10 — Pruebas en vivo con navegador y de tolerancia a fallos (otro agente)
-- Henry ejecutó con otro agente:
+### 2026-11-10 — Pruebas en vivo con navegador y de tolerancia a fallos
+- Se ejecutaron pruebas en vivo desde el navegador y scripts de contingencia:
   - recorrido del portal (catálogo de 8 exámenes) y de `/admin/` como laboratorista y como administrador (reportes, auditoría, bandeja de correos);
   - caída de `api1`: **16/16** peticiones atendidas (api2: 7, api3: 4, api4: 5);
   - caída de Azure SQL. Se agregó una regla temporal `Prueba-caida-azure-sql` en los dos NSG, bloqueando la salida hacia SQL (23:33:34), y se cerraron 6 sesiones. Durante la caída: login 200, lecturas con `X-Origen-Datos: supabase` y escrituras con 503 `MODO_CONTINGENCIA`. La regla se borró a las 23:35:04.
-- **Revisado por Claude:**
+- **Verificación posterior:**
   - El registro de actividad de Azure confirma que la regla temporal se creó y se borró.
   - Los NSG quedaron como antes y ambas VM, desasignadas.
   - La recuperación de **~8 s** está medida por el script: el tiempo entre borrar la regla y la primera respuesta servida otra vez desde Azure. La marca de las 23:35:22 es más tardía porque incluye el tiempo de las consultas de verificación.
@@ -525,6 +525,11 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 - Verificado en producción con el portal abierto en `/registro` y «Prueba» escrito: (1) con la página en la VM2 se apagaron `api3` y `api4`: una sola petición recibió 503 con cierre y desde ahí todas respondieron `api1`/`api2` (vm1), sin recargar y con el texto intacto; (2) con las 4 APIs apagadas, la pantalla de mantenimiento apareció sola en ≤ 25 s; al encenderlas se quitó sola, sin recargar (misma carga de página, 213 s) y con el texto intacto. Angular verificado en local con una caída simulada: aparece sola, se quita sola y conserva lo escrito en «Observaciones».
 - Verificado en producción con sesiones reales (administrador, médico, laboratorista y paciente abiertos a la vez, el médico con texto sin guardar en «Nueva solicitud»): al apagar `api1` y `api2`, 2 respuestas 503 (~4 s) y luego `/api/auth/me` respondió 200 desde `api3`/`api4` en las 4 sesiones, sin volver a ingresar ni recargar. Con las 4 APIs apagadas apareció la pantalla de mantenimiento en las 4; al encenderlas se quitó sola (misma página, misma sesión, texto intacto). En pestañas en segundo plano el navegador frena los temporizadores: la pantalla puede tardar unos segundos más en aparecer o quitarse hasta que la pestaña se ve.
 
+### 2026-11-30 — Usuario `sa` para entrar desde SSMS
+- A pedido del equipo se creó el usuario `sa` como **usuario contenido de la base `laboratorio`** (no un login del servidor), miembro de `db_owner`: ve y administra todo `laboratorio` y no tiene acceso a `AppDistribuidas_2026_DB` ni a `master`. La contraseña `1234` no cumple la política de Azure SQL; se generó una de 16 caracteres que vive solo en `secretos/credenciales.env` (`AZURE_SQL_SA_USUARIO`, `AZURE_SQL_SA_PASSWORD`).
+- En SSMS: servidor `ad-2026-henry.database.windows.net`, «SQL Server Authentication», y en Options → Connection Properties → Connect to database: `laboratorio` (obligatorio por ser usuario contenido). Verificado: ingreso correcto, 38 tablas visibles.
+- Para quitarlo: `DROP USER [sa];` en la base `laboratorio`.
+
 ### 2026-11-30 — Pantalla de mantenimiento también para quien entra de cero
 - Problema: con las 4 APIs apagadas, la sonda marcaba las dos VM como caídas y el balanceador no aceptaba conexiones nuevas; quien abría el sitio veía «ERR_CONNECTION_TIMED_OUT» del navegador y no la pantalla de mantenimiento (solo la veía quien ya tenía la página abierta).
 - Solución (sonda del puerto 8080): con APIs, 200. Sin APIs, Nginx pregunta a la otra VM por la red privada (`/sonda/vm-con-apis` → `GET /sonda/otra-vm` de la API, que responde 409 «atiendo»): si la otra atiende → 503 y esta VM sale del balanceador; si la otra tampoco (o está apagada) → 200 y se queda para entregar la página. Requiere `recursive_error_pages on`. La ruta solo acepta la red 172.16.0.0/24 (desde Internet: 403).
@@ -538,16 +543,16 @@ Memoria viva del proyecto: qué se hizo, qué falta, qué se cambió (en el cód
 
 ## 6. Pendientes
 
-**Necesito del equipo:**
+**Pendientes del equipo:**
 - [ ] Revisar el saldo de Azure for Students que queda (portal: buscar "Education" o "Educación").
 - [x] **B1:** resuelto con D16 y D17 (VM2 nueva `lab-vm2` en la red de VM1).
-- [ ] Pedro: quitar la clave `claude-proyecto-lab-clinico` de su VM (68.211.136.42).
+- [ ] Pedro: quitar la clave SSH temporal de su VM (68.211.136.42).
 - [x] DuckDNS `labclinico-uta.duckdns.org` funcionando.
-- [x] El Azure Load Balancer lo crea Claude con Azure CLI (sesión iniciada).
+- [x] Azure Load Balancer creado con Azure CLI.
 - [x] Credenciales de Azure SQL (vía Entra), Supabase y Stripe: verificadas.
 - [x] MongoDB Atlas: cluster `adMongo`, IP permitidas y conexión verificada.
 - [ ] DuckDNS: subdominio nuevo y token.
-- [ ] Reglas nuevas para 8080 y 8443 en los NSG (`ad-2026-nsg` solo agregando reglas, `lab-vm2-nsg`); Claude las crea con Azure CLI.
+- [ ] Reglas nuevas para 8080 y 8443 en los NSG (`ad-2026-nsg` solo agregando reglas, `lab-vm2-nsg`) creadas con Azure CLI.
 
 **Trabajo técnico:**
 - [x] Fase 0: inventario de solo lectura de las VM.

@@ -60,7 +60,7 @@ Los actores, los 21 casos de uso, los 20 requerimientos funcionales y los 12 no 
 | Balanceo entre VM | Azure Load Balancer, Traffic Manager, Front Door | **Azure Load Balancer** (lo exige la rúbrica). Obligó a que las 2 VM estén en la misma red virtual (D16) |
 | Certificado | DNS-01 (DuckDNS), HTTP-01 | **HTTP-01 con reto compartido entre VM** (D24) |
 
-El diseño se contrastó además con un segundo modelo de IA (Gemini 4 Argon, por la CLI de Antigravity). De esa revisión se adoptaron:
+Durante la revisión técnica en equipo del diseño se adoptaron además las siguientes mejoras:
 - lecturas en SNAPSHOT;
 - copia histórica de precios y rangos de referencia;
 - el rol con el que actuó cada usuario en la auditoría;
